@@ -1,0 +1,43 @@
+# Entorno local de desarrollo: app PHP/Apache (mismo Dockerfile de producción)
+# + MariaDB con un esquema y datos de prueba.
+#
+#   docker compose -f compose.dev.yml up -d --build
+#   App:  http://localhost:8080/bitacora_/src/index.html
+#   BD:   localhost:3307  (bitacora / bitacora)
+#
+# Para empezar con la BD vacía de nuevo:
+#   docker compose -f compose.dev.yml down -v
+services:
+  app:
+    build: .
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      # Conserva el vendor/ que instala composer dentro de la imagen.
+      - /var/www/html/vendor
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: bitacora
+      MARIADB_USER: bitacora
+      MARIADB_PASSWORD: bitacora
+      TZ: America/Mexico_City
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db_data:
