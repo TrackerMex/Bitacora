@@ -8,9 +8,9 @@ Este proyecto se despliega como el servicio `bitacora` dentro del proyecto `trac
 - Dockerfile path: `Dockerfile`
 - Port interno: `80`
 - Dominio recomendado: `bitacora.trackergps.cloud`
-- URL de la app: `https://bitacora.trackergps.cloud/bitacora_/`
+- URL de la app: `https://bitacora.trackergps.cloud/`
 
-La raíz del dominio redirige automáticamente a `/bitacora_/` porque el frontend actual usa rutas absolutas con ese prefijo.
+La app se sirve en la raíz del dominio (`index.php` entrega `src/index.html` sin redirigir). Las rutas anteriores (`/bitacora_/`, `/src/index.html` y `/bitacora_/src/index.html`) redirigen con 301 a la raíz. Los endpoints PHP siguen en `/src/...`.
 
 ## Variables de entorno
 
