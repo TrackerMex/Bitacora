@@ -105,9 +105,6 @@ try {
         }
     }
     $tramo_ids = array_values($tramo_ids);
-    if (count($tramo_ids) === 0) {
-        resp_err("Selecciona al menos un tramo para reabrir.", 400);
-    }
 
     $conn->begin_transaction();
     try {
@@ -125,82 +122,144 @@ try {
         if (!$viaje) {
             throw new Exception("Viaje no encontrado.", 404);
         }
-        if ((string) $viaje["estado"] !== "completado") {
+        $estado_previo = (string) $viaje["estado"];
+        $es_cancelado = $estado_previo === "cancelado";
+        $estados_reabribles = ["completado", "en_curso", "planificado", "cancelado"];
+        if (!in_array($estado_previo, $estados_reabribles, true)) {
             throw new Exception(
-                "Solo se pueden reabrir viajes completados.",
+                "El viaje está en un estado que no permite reabrir tramos.",
                 409,
             );
         }
+        if (!$es_cancelado && count($tramo_ids) === 0) {
+            throw new Exception("Selecciona al menos un tramo para reabrir.", 400);
+        }
 
-        $placeholders = implode(",", array_fill(0, count($tramo_ids), "?"));
-        $types = str_repeat("i", count($tramo_ids) + 1);
-        $params = array_merge([$viaje_id], $tramo_ids);
-        $stmt = $conn->prepare(
-            "SELECT id FROM viaje_tramos
-              WHERE viaje_id = ? AND id IN ($placeholders)
-                AND estado = 'completado' AND eliminado_at IS NULL
-              FOR UPDATE",
-        );
-        if (!$stmt) {
-            throw new Exception("Error preparando tramos: " . $conn->error);
-        }
-        $refs = [$types];
-        foreach ($params as $key => $value) {
-            $refs[] = &$params[$key];
-        }
-        call_user_func_array([$stmt, "bind_param"], $refs);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $tramos_validos = [];
-        while ($row = $result->fetch_assoc()) {
-            $tramos_validos[] = (int) $row["id"];
-        }
-        $stmt->close();
+        // Completado, en curso o planificado: solo tramos completados vuelven
+        // a en curso (se permite tener varios tramos en curso a la vez).
+        // Cancelado: también se reactivan tramos cancelados; vuelven a
+        // en_curso si ya tienen fechas reales capturadas, si no a pendiente.
+        $estados_permitidos = $es_cancelado
+            ? "'completado','cancelado'"
+            : "'completado'";
+        $tramos_nuevos = [];
+        if (count($tramo_ids) > 0) {
+            $placeholders = implode(",", array_fill(0, count($tramo_ids), "?"));
+            $types = str_repeat("i", count($tramo_ids) + 1);
+            $params = array_merge([$viaje_id], $tramo_ids);
+            $stmt = $conn->prepare(
+                "SELECT id, estado, salida_patio_real, cita_carga_real,
+                        salida_carga_real, descarga_real, vacio_real,
+                        regreso_origen_real
+                   FROM viaje_tramos
+                  WHERE viaje_id = ? AND id IN ($placeholders)
+                    AND estado IN ($estados_permitidos) AND eliminado_at IS NULL
+                  FOR UPDATE",
+            );
+            if (!$stmt) {
+                throw new Exception("Error preparando tramos: " . $conn->error);
+            }
+            $refs = [$types];
+            foreach ($params as $key => $value) {
+                $refs[] = &$params[$key];
+            }
+            call_user_func_array([$stmt, "bind_param"], $refs);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $campos_reales = [
+                "salida_patio_real",
+                "cita_carga_real",
+                "salida_carga_real",
+                "descarga_real",
+                "vacio_real",
+                "regreso_origen_real",
+            ];
+            while ($row = $result->fetch_assoc()) {
+                $nuevo_estado = "en_curso";
+                if ((string) $row["estado"] === "cancelado") {
+                    $nuevo_estado = "pendiente";
+                    foreach ($campos_reales as $campo) {
+                        if (trim((string) ($row[$campo] ?? "")) !== "") {
+                            $nuevo_estado = "en_curso";
+                            break;
+                        }
+                    }
+                }
+                $tramos_nuevos[(int) $row["id"]] = $nuevo_estado;
+            }
+            $stmt->close();
 
+            $tramos_validos = array_keys($tramos_nuevos);
+            sort($tramos_validos);
+            $esperados = $tramo_ids;
+            sort($esperados);
+            if ($tramos_validos !== $esperados) {
+                throw new Exception(
+                    "Uno o más tramos ya cambiaron de estado o no pertenecen al viaje.",
+                    409,
+                );
+            }
+
+            $stmt = $conn->prepare(
+                "UPDATE viaje_tramos SET estado = ? WHERE id = ?",
+            );
+            if (!$stmt) {
+                throw new Exception(
+                    "Error preparando reapertura de tramos: " . $conn->error,
+                );
+            }
+            foreach ($tramos_nuevos as $tramo_id => $nuevo_estado) {
+                $stmt->bind_param("si", $nuevo_estado, $tramo_id);
+                if (!$stmt->execute()) {
+                    throw new Exception("Error reabriendo tramos: " . $stmt->error);
+                }
+            }
+            $stmt->close();
+        }
+        $tramos_validos = array_keys($tramos_nuevos);
         sort($tramos_validos);
-        $esperados = $tramo_ids;
-        sort($esperados);
-        if ($tramos_validos !== $esperados) {
-            throw new Exception(
-                "Uno o más tramos ya no están completados o no pertenecen al viaje.",
-                409,
-            );
-        }
 
-        $update_placeholders = implode(
-            ",",
-            array_fill(0, count($tramos_validos), "?"),
-        );
-        $update_types = str_repeat("i", count($tramos_validos));
-        $update_params = $tramos_validos;
+        // Estado del viaje a partir de sus tramos activos (misma regla que
+        // sincronizar_estado_viaje_por_tramos en api/viajes.php).
         $stmt = $conn->prepare(
-            "UPDATE viaje_tramos SET estado = 'en_curso'
-              WHERE id IN ($update_placeholders)",
+            "SELECT COUNT(*) AS total,
+                    SUM(estado = 'completado') AS completados,
+                    SUM(estado = 'en_curso') AS en_curso
+               FROM viaje_tramos
+              WHERE viaje_id = ? AND estado <> 'cancelado' AND eliminado_at IS NULL",
         );
         if (!$stmt) {
-            throw new Exception(
-                "Error preparando reapertura de tramos: " . $conn->error,
-            );
+            throw new Exception("Error contando tramos: " . $conn->error);
         }
-        $refs = [$update_types];
-        foreach ($update_params as $key => $value) {
-            $refs[] = &$update_params[$key];
-        }
-        call_user_func_array([$stmt, "bind_param"], $refs);
-        if (!$stmt->execute()) {
-            throw new Exception("Error reabriendo tramos: " . $stmt->error);
-        }
+        $stmt->bind_param("i", $viaje_id);
+        $stmt->execute();
+        $resumen = $stmt->get_result()->fetch_assoc();
         $stmt->close();
 
-        $stmt = $conn->prepare(
-            "UPDATE viajes SET estado = 'en_curso' WHERE id = ?",
-        );
+        $total = (int) ($resumen["total"] ?? 0);
+        $completados = (int) ($resumen["completados"] ?? 0);
+        $en_curso = (int) ($resumen["en_curso"] ?? 0);
+        if ($total === 0) {
+            throw new Exception(
+                "Selecciona al menos un tramo para reactivar el viaje.",
+                400,
+            );
+        }
+        if ($es_cancelado && $total > 0 && $completados === $total) {
+            $estado_nuevo_viaje = "completado";
+        } elseif ($es_cancelado && $en_curso === 0 && $completados === 0) {
+            $estado_nuevo_viaje = "planificado";
+        } else {
+            $estado_nuevo_viaje = "en_curso";
+        }
+
+        $stmt = $conn->prepare("UPDATE viajes SET estado = ? WHERE id = ?");
         if (!$stmt) {
             throw new Exception(
                 "Error preparando reapertura del viaje: " . $conn->error,
             );
         }
-        $stmt->bind_param("i", $viaje_id);
+        $stmt->bind_param("si", $estado_nuevo_viaje, $viaje_id);
         if (!$stmt->execute()) {
             throw new Exception("Error reabriendo viaje: " . $stmt->error);
         }
@@ -214,7 +273,6 @@ try {
             throw new Exception("No se pudo preparar la auditoría.");
         }
         $usuario_id = (int) $user["id"];
-        $estado_previo = (string) $viaje["estado"];
         $stmt = $conn->prepare(
             "INSERT INTO viaje_reaperturas
               (viaje_id, usuario_id, estado_previo, motivo, tramo_ids)
@@ -249,11 +307,19 @@ try {
     }
 
     resp_ok([
-        "message" => "Viaje reabierto correctamente.",
+        "message" => in_array($estado_previo, ["completado", "cancelado"], true)
+            ? "Viaje reabierto correctamente."
+            : "Tramos reabiertos correctamente.",
         "reapertura_id" => $reapertura_id,
         "viaje_id" => $viaje_id,
-        "estado" => "en_curso",
+        "estado_previo" => $estado_previo,
+        "estado" => $estado_nuevo_viaje,
         "tramo_ids" => $tramos_validos,
+        "tramos" => array_map(
+            fn($id, $estado) => ["id" => $id, "estado" => $estado],
+            array_keys($tramos_nuevos),
+            array_values($tramos_nuevos),
+        ),
     ]);
 } catch (Exception $e) {
     $code = (int) $e->getCode();

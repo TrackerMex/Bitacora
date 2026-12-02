@@ -177,7 +177,10 @@ try {
     }
 
     $where_sql = implode(" AND ", $where);
-    $estado_tramo_visible = $vista_kpis ? "" : "AND vt.estado <> 'cancelado'";
+    // Con el filtro "cancelado" se devuelven también los tramos cancelados,
+    // para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    $incluir_tramos_cancelados = $vista_kpis || $estado_f === "cancelado";
+    $estado_tramo_visible = $incluir_tramos_cancelados ? "" : "AND vt.estado <> 'cancelado'";
 
     $sql_viajes = "
         SELECT
