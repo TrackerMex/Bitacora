@@ -123,6 +123,28 @@ try {
         ]);
     }
 
+    // Un viaje con todos sus tramos completados no se cancela: quedaría gris,
+    // sin "Reabrir viaje" y sin forma de recuperarlo desde la interfaz.
+    if ($nuevo_estado === "cancelado") {
+        $stmt = $conn->prepare(
+            "SELECT COUNT(*) AS total, SUM(estado = 'completado') AS completados
+               FROM viaje_tramos
+              WHERE viaje_id = ? AND estado <> 'cancelado' AND eliminado_at IS NULL",
+        );
+        $stmt->bind_param("i", $viaje_id);
+        $stmt->execute();
+        $conteo = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        $total_tramos = (int) ($conteo["total"] ?? 0);
+        if ($total_tramos > 0 && (int) ($conteo["completados"] ?? 0) === $total_tramos) {
+            resp_err(
+                "El viaje ya tiene todos sus tramos completados y no se puede cancelar. Si necesitas corregirlo, usa \"Reabrir viaje\".",
+                409,
+            );
+        }
+    }
+
     $conn->begin_transaction();
     try {
         $stmt = $conn->prepare("UPDATE viajes SET estado = ? WHERE id = ?");

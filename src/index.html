@@ -21484,7 +21484,9 @@
                              </button>`
                     : "";
             const btnCancelar =
-                !esLector && v.estado !== "cancelado"
+                !esLector &&
+                v.estado !== "cancelado" &&
+                v.estado !== "completado"
                     ? `<button type="button" onclick="cambiarEstadoViaje(${v.viaje_id},'cancelado',this)"
                                    class="${VIAJE_UI_TOKENS.actionButton.cancelado} sm:ml-auto">
                                  Cancelar viaje
@@ -21669,7 +21671,9 @@
                     : "";
 
             const btnCancelar =
-                !esLector && v.estado !== "cancelado"
+                !esLector &&
+                v.estado !== "cancelado" &&
+                v.estado !== "completado"
                     ? `<button type="button" onclick="cambiarEstadoViaje(${v.viaje_id},'cancelado',this)"
                                    class="${VIAJE_UI_TOKENS.actionButton.cancelado} sm:ml-auto">
                                 ${appIcon("x-circle", "app-icon h-4 w-4")} Cancelar viaje
@@ -21913,7 +21917,7 @@
                                 <summary aria-label="Mas acciones">${appIcon("ellipsis", "app-icon h-4 w-4")}</summary>
                                 <div class="viajes-actions-menu-list">
                                     <button type="button" class="viajes-card-action" onclick="${actionClick("editar")}">${_viajesIcon("edit")} Editar</button>
-                                    ${isAdminRole() && estadoOperativo === "completado" ? `<button type="button" class="viajes-card-action" onclick="abrirReabrirViajeModal(${v.viaje_id}, event)" style="--action-color:oklch(0.43 0.16 255);--action-border:oklch(0.78 0.1 255);--action-bg:oklch(0.97 0.025 255);--action-hover:oklch(0.94 0.045 255)">${appIcon("rotate-ccw", "app-icon h-4 w-4")} Reabrir viaje</button>` : ""}
+                                    ${_puedeReabrirViaje(v, estadoOperativo) ? `<button type="button" class="viajes-card-action" onclick="abrirReabrirViajeModal(${v.viaje_id}, event)" style="--action-color:oklch(0.43 0.16 255);--action-border:oklch(0.78 0.1 255);--action-bg:oklch(0.97 0.025 255);--action-hover:oklch(0.94 0.045 255)">${appIcon("rotate-ccw", "app-icon h-4 w-4")} ${_etiquetaReabrirViaje(v)}</button>` : ""}
                                 </div>
                             </details>
                         </div>
@@ -21951,8 +21955,8 @@
                 : `
                     ${estadoOperativo !== "en_curso" && estadoOperativo !== "completado" && estadoOperativo !== "cancelado" ? `<button type="button" class="viajes-card-action" onclick="cambiarEstadoViaje(${v.viaje_id},'en_curso',this)">En curso</button>` : ""}
                     ${estadoOperativo !== "completado" && estadoOperativo !== "cancelado" ? `<button type="button" class="viajes-card-action" onclick="cambiarEstadoViaje(${v.viaje_id},'completado',this)">Completar</button>` : ""}
-                    ${estadoOperativo !== "cancelado" ? `<button type="button" class="viajes-card-action" onclick="cambiarEstadoViaje(${v.viaje_id},'cancelado',this)" style="--action-color:oklch(0.42 0.17 27);--action-border:oklch(0.84 0.12 27);--action-bg:oklch(0.955 0.045 27)">Cancelar</button>` : ""}
-                    ${isAdminRole() && estadoOperativo === "completado" ? `<button type="button" class="viajes-card-action" onclick="abrirReabrirViajeModal(${v.viaje_id}, event)" style="--action-color:oklch(0.43 0.16 255);--action-border:oklch(0.78 0.1 255);--action-bg:oklch(0.97 0.025 255);--action-hover:oklch(0.94 0.045 255)">${appIcon("rotate-ccw", "app-icon h-4 w-4")} Reabrir viaje</button>` : ""}`;
+                    ${estadoOperativo !== "cancelado" && estadoOperativo !== "completado" ? `<button type="button" class="viajes-card-action" onclick="cambiarEstadoViaje(${v.viaje_id},'cancelado',this)" style="--action-color:oklch(0.42 0.17 27);--action-border:oklch(0.84 0.12 27);--action-bg:oklch(0.955 0.045 27)">Cancelar</button>` : ""}
+                    ${_puedeReabrirViaje(v, estadoOperativo) ? `<button type="button" class="viajes-card-action" onclick="abrirReabrirViajeModal(${v.viaje_id}, event)" style="--action-color:oklch(0.43 0.16 255);--action-border:oklch(0.78 0.1 255);--action-bg:oklch(0.97 0.025 255);--action-hover:oklch(0.94 0.045 255)">${appIcon("rotate-ccw", "app-icon h-4 w-4")} ${_etiquetaReabrirViaje(v)}</button>` : ""}`;
             const activeTab = ["resumen", "tramos", "incidencias"].includes(
                 viajesPanelActiveTab,
             )
@@ -23450,7 +23454,49 @@
             errorEl.classList.toggle("hidden", !message);
         }
 
-        function abrirReabrirViajeModal(viajeId, event = null) {
+        function _puedeReabrirViaje(v, estadoOperativo) {
+            if (!isAdminRole() || !v) return false;
+            if (String(v.estado) === "cancelado") {
+                // Los tramos cancelados solo se cargan con el filtro "Cancelado".
+                const filtroEstado =
+                    document.getElementById("viajes-filtro-estado")?.value ||
+                    "";
+                return filtroEstado === "cancelado";
+            }
+            // Completado, en curso o planificado: basta un tramo completado.
+            return (v.tramos || []).some(
+                (t) => String(t.estado) === "completado",
+            );
+        }
+
+        function _etiquetaReabrirViaje(v) {
+            const estado = String(v?.estado || "");
+            return estado === "completado" || estado === "cancelado"
+                ? "Reabrir viaje"
+                : "Reabrir tramos";
+        }
+
+        function _setReabrirSubmitLabel(texto) {
+            const submitBtn = document.getElementById("viaje-reabrir-submit");
+            if (submitBtn) submitBtn.textContent = texto;
+        }
+
+        function _estadoReactivadoTramo(tramo) {
+            if (String(tramo.estado) !== "cancelado") return "en_curso";
+            const campos = [
+                "salida_patio_real",
+                "cita_carga_real",
+                "salida_carga_real",
+                "descarga_real",
+                "vacio_real",
+                "regreso_origen_real",
+            ];
+            return campos.some((c) => String(tramo[c] || "").trim())
+                ? "en_curso"
+                : "pendiente";
+        }
+
+        function abrirReabrirViajeModal(viajeId, event = null, opciones = {}) {
             event?.preventDefault?.();
             event?.stopPropagation?.();
             if (!isAdminRole()) return denyReadOnlyViajes();
@@ -23458,18 +23504,38 @@
             const viaje = allViajesData.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
-            if (!viaje || String(viaje.estado) !== "completado") {
-                alert("Solo se pueden reabrir viajes completados.");
+            if (!viaje) return;
+            const esCancelado = String(viaje.estado) === "cancelado";
+
+            if (esCancelado) {
+                if (opciones.tramoId) {
+                    alert(
+                        "Para reactivar tramos de un viaje cancelado usa el filtro \"Cancelado\" y \"Reabrir viaje\".",
+                    );
+                    return;
+                }
+                _abrirReactivarViajeCanceladoModal(viaje);
+                _setReabrirSubmitLabel("Reactivar viaje");
                 return;
             }
 
+            const tramoUnico = opciones.tramoId
+                ? String(opciones.tramoId)
+                : null;
             const tramosCompletados = (viaje.tramos || []).filter(
-                (tramo) => String(tramo.estado) === "completado",
+                (tramo) =>
+                    String(tramo.estado) === "completado" &&
+                    (!tramoUnico || String(tramo.id) === tramoUnico),
             );
             if (!tramosCompletados.length) {
-                alert("El viaje no tiene tramos completados para reabrir.");
+                alert(
+                    tramoUnico
+                        ? "El tramo ya no está completado."
+                        : "El viaje no tiene tramos completados para reabrir.",
+                );
                 return;
             }
+            const viajeCompletado = String(viaje.estado) === "completado";
 
             viajeReaperturaPendiente = { viajeId };
             mostrarErrorReaperturaViaje("");
@@ -23477,9 +23543,21 @@
                 "viaje-reabrir-modal-title",
             );
             const bodyEl = document.getElementById("viaje-reabrir-modal-body");
+            const folioTxt = viaje.folio || `TR-${viajeId}`;
             if (titleEl) {
-                titleEl.textContent = `Reabrir viaje ${viaje.folio || `TR-${viajeId}`}`;
+                titleEl.textContent = tramoUnico
+                    ? `Reabrir tramo ${tramosCompletados[0].tramo_numero || ""} · ${folioTxt}`
+                    : viajeCompletado
+                      ? `Reabrir viaje ${folioTxt}`
+                      : `Reabrir tramos · ${folioTxt}`;
             }
+            _setReabrirSubmitLabel(
+                tramoUnico
+                    ? "Reabrir tramo"
+                    : viajeCompletado
+                      ? "Reabrir viaje"
+                      : "Reabrir tramos",
+            );
             if (bodyEl) {
                 const ultimoTramoId = tramosCompletados[
                     tramosCompletados.length - 1
@@ -23540,6 +23618,102 @@
             );
         }
 
+        function _abrirReactivarViajeCanceladoModal(viaje) {
+            const viajeId = viaje.viaje_id;
+            const tramos = (viaje.tramos || []).filter((tramo) =>
+                ["completado", "cancelado"].includes(String(tramo.estado)),
+            );
+            const cancelados = tramos.filter(
+                (t) => String(t.estado) === "cancelado",
+            );
+            if (!tramos.length) {
+                alert("El viaje no tiene tramos para reactivar.");
+                return;
+            }
+
+            viajeReaperturaPendiente = {
+                viajeId,
+                esCancelado: true,
+                // Si todos los tramos están completados, se puede restaurar
+                // el viaje como completado sin reabrir ningún tramo.
+                permiteSinSeleccion: cancelados.length === 0,
+            };
+            mostrarErrorReaperturaViaje("");
+            const titleEl = document.getElementById(
+                "viaje-reabrir-modal-title",
+            );
+            const bodyEl = document.getElementById("viaje-reabrir-modal-body");
+            if (titleEl) {
+                titleEl.textContent = `Reactivar viaje cancelado ${viaje.folio || `TR-${viajeId}`}`;
+            }
+            const etiquetaEstado = {
+                pendiente: "Pendiente",
+                en_curso: "En curso",
+            };
+            if (bodyEl) {
+                bodyEl.innerHTML = `
+                    <div class="space-y-5">
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                            <div class="text-sm font-bold text-gray-900">${escapeHtml(viaje.unidad || "Unidad sin asignar")}</div>
+                            <div class="mt-1 text-sm text-gray-600">Cliente ${escapeHtml(viaje.cliente || "-")} · ${cancelados.length} tramo${cancelados.length === 1 ? "" : "s"} cancelado${cancelados.length === 1 ? "" : "s"} · ${tramos.length - cancelados.length} completado${tramos.length - cancelados.length === 1 ? "" : "s"}</div>
+                        </div>
+                        <fieldset>
+                            <legend class="text-sm font-bold text-gray-900">Tramos a reactivar</legend>
+                            <p class="mt-1 text-sm text-gray-600">Los tramos cancelados que no marques seguirán cancelados. Los completados que no marques seguirán completados. ${cancelados.length === 0 ? "Si no marcas ninguno, el viaje se restaurará como completado." : ""}</p>
+                            <div class="mt-3 space-y-2">
+                                ${tramos
+                                    .map((tramo) => {
+                                        const esTramoCancelado =
+                                            String(tramo.estado) === "cancelado";
+                                        const destino =
+                                            etiquetaEstado[
+                                                _estadoReactivadoTramo(tramo)
+                                            ];
+                                        return `
+                                        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3 hover:bg-gray-50">
+                                            <input
+                                                type="checkbox"
+                                                name="tramo_ids"
+                                                value="${Number(tramo.id)}"
+                                                ${esTramoCancelado ? "checked" : ""}
+                                                class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-700 focus:ring-blue-600"
+                                            />
+                                            <span class="min-w-0">
+                                                <span class="block text-sm font-bold text-gray-900">Tramo ${escapeHtml(tramo.tramo_numero || "-")} · ${esTramoCancelado ? "Cancelado" : "Completado"}</span>
+                                                <span class="mt-0.5 block text-sm text-gray-600">${escapeHtml(tramo.origen || "Origen")} → ${escapeHtml(tramo.destino || "Destino")}</span>
+                                                <span class="mt-0.5 block text-xs text-gray-500">Si lo marcas pasará a: ${destino}</span>
+                                            </span>
+                                        </label>`;
+                                    })
+                                    .join("")}
+                            </div>
+                        </fieldset>
+                        <div>
+                            <label for="viaje-reabrir-motivo" class="block text-sm font-bold text-gray-900">
+                                Motivo de la reactivación <span class="text-red-700">*</span>
+                            </label>
+                            <textarea
+                                id="viaje-reabrir-motivo"
+                                name="motivo"
+                                rows="3"
+                                minlength="10"
+                                maxlength="500"
+                                required
+                                placeholder="Ej. El viaje se canceló por error; ya estaba completado."
+                                class="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                            ></textarea>
+                            <p class="mt-1 text-xs text-gray-500">Mínimo 10 caracteres. Se guardará en el historial de auditoría.</p>
+                        </div>
+                    </div>`;
+            }
+            openModal("viaje-reabrir-modal");
+            scheduleAppIconRender();
+            setTimeout(
+                () => document.getElementById("viaje-reabrir-motivo")?.focus(),
+                80,
+            );
+        }
+
         function cancelarReaperturaViaje() {
             viajeReaperturaPendiente = null;
             mostrarErrorReaperturaViaje("");
@@ -23561,7 +23735,7 @@
                 .map((input) => parseInt(input.value, 10))
                 .filter((id) => Number.isInteger(id) && id > 0);
 
-            if (!tramoIds.length) {
+            if (!tramoIds.length && !pending.permiteSinSeleccion) {
                 mostrarErrorReaperturaViaje(
                     "Selecciona al menos un tramo para reabrir.",
                 );
@@ -23602,6 +23776,18 @@
                 const json = await res.json().catch(() => ({}));
                 if (!res.ok || !json.ok) {
                     throw new Error(json.error || `Error ${res.status}`);
+                }
+
+                if (pending.esCancelado) {
+                    viajeReaperturaPendiente = null;
+                    closeModal("viaje-reabrir-modal");
+                    const filtroEstadoEl = document.getElementById(
+                        "viajes-filtro-estado",
+                    );
+                    // Muestra el viaje ya reactivado en su nuevo estado.
+                    if (filtroEstadoEl) filtroEstadoEl.value = json.estado || "";
+                    await loadViajesFromDb();
+                    return;
                 }
 
                 const viaje = allViajesData.find(
@@ -23869,7 +24055,15 @@
                             ? `<button type="button" onclick="abrirTramoCompletadoModal(${viajeId},${t.id})"
                                         class="tramo-action-button border border-green-200 bg-green-50 text-green-700 hover:bg-green-100 font-semibold">
                                     Ver información
+                                </button>${
+                                    isAdminRole() && estadoViaje !== "cancelado"
+                                        ? `<button type="button" onclick="abrirReabrirViajeModal(${viajeId}, event, { tramoId: ${t.id} })"
+                                        class="tramo-action-button border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 font-semibold"
+                                        title="Volver a poner este tramo en curso">
+                                    ${appIcon("rotate-ccw", "app-icon h-4 w-4")} Reabrir tramo
                                 </button>`
+                                        : ""
+                                }`
                             : "";
                         const estadoIcono = _uiToken(
                             TRAMO_UI_TOKENS.icon,
