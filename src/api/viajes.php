@@ -99,6 +99,26 @@ function infer_tramo_estado_automatico($tramo, $campos_fecha_actualizados) {
 }
 
 function activar_siguiente_tramo_pendiente($conn, $viaje_id, $tramo_numero) {
+  // Si otro tramo sigue en curso (p. ej. se completó de nuevo un tramo
+  // reabierto mientras el viaje avanzaba), no se adelanta el siguiente.
+  $stmt = $conn->prepare(
+    "SELECT 1 FROM viaje_tramos
+      WHERE viaje_id = ? AND estado = 'en_curso' AND eliminado_at IS NULL
+      LIMIT 1"
+  );
+  if (!$stmt) {
+    throw new Exception('Error revisando tramos en curso: ' . $conn->error);
+  }
+  $stmt->bind_param('i', $viaje_id);
+  if (!$stmt->execute()) {
+    throw new Exception('Error revisando tramos en curso: ' . $stmt->error);
+  }
+  $otro_en_curso = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
+  if ($otro_en_curso) {
+    return null;
+  }
+
   $stmt = $conn->prepare(
     "SELECT id FROM viaje_tramos
       WHERE viaje_id = ?
@@ -145,7 +165,7 @@ function sincronizar_estado_viaje_por_tramos($conn, $viaje_id) {
         SUM(estado = 'en_curso') AS en_curso,
         SUM(estado = 'pendiente') AS pendientes
       FROM viaje_tramos
-      WHERE viaje_id = ? AND estado != 'cancelado'"
+      WHERE viaje_id = ? AND estado != 'cancelado' AND eliminado_at IS NULL"
   );
   if (!$stmt) {
     throw new Exception('Error preparando conteo de tramos: ' . $conn->error);
