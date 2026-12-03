@@ -9138,12 +9138,12 @@
             {
                 key: "salida_patio",
                 label: "Salida patio",
-                aliases: ["salida patio", "salida programada", "salida"],
+                aliases: ["salida patio", "salida programada", "inicio de ruta", "salida"],
             },
             {
                 key: "cita_carga",
                 label: "Cita carga",
-                aliases: ["cita carga", "carga programada", "entrada carga"],
+                aliases: ["cita carga", "cita de carga", "carga programada", "entrada carga"],
             },
             {
                 key: "salida_carga",
@@ -9163,7 +9163,7 @@
             {
                 key: "regreso_origen_programado",
                 label: "Regreso programado",
-                aliases: ["regreso programado", "retorno programado"],
+                aliases: ["regreso programado", "retorno programado", "fecha de regreso"],
             },
             {
                 key: "instrucciones",
@@ -9392,6 +9392,7 @@
 
         function applyImportTemplate(template) {
             importacionExcelState.mapping = { ...(template?.mapeo || {}) };
+            if (importacionExcelState.headers.length) autoMapImportHeaders();
             renderImportMappingFields();
             updateImportFilterSummary();
             setImportStatus("Plantilla aplicada. Valida el archivo antes de confirmar.", "info");
@@ -9637,7 +9638,14 @@
                 ...h,
                 normalized: normalizeImportHeader(h.label),
             }));
-            const next = { ...importacionExcelState.mapping };
+            // Una plantilla o un archivo anterior puede apuntar a columnas que esta hoja ya no tiene:
+            // se descartan para que el auto-mapeo las vuelva a buscar.
+            const labels = new Set(importacionExcelState.headers.map((h) => h.label));
+            const next = Object.fromEntries(
+                Object.entries(importacionExcelState.mapping || {}).filter(([, label]) =>
+                    labels.has(label),
+                ),
+            );
             IMPORT_FIELDS.forEach((field) => {
                 if (next[field.key]) return;
                 const aliases = [field.label, field.key, ...(field.aliases || [])].map(
