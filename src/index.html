@@ -9858,6 +9858,26 @@
                 .length;
         }
 
+        // Dice de que columna salio cada campo con error: si la plantilla apunta a una columna
+        // equivocada (existe pero viene vacia), se ve sin depurar.
+        function describeImportErrorColumns(errors) {
+            const mapping = importacionExcelState.mapping || {};
+            const describe = (key) => {
+                const label = IMPORT_FIELDS.find((f) => f.key === key)?.label || key;
+                return mapping[key]
+                    ? `${label} = columna "${mapping[key]}"`
+                    : `${label} sin columna asignada`;
+            };
+            const counts = {};
+            errors.forEach((e) => {
+                if (e.campo && e.campo !== "duplicado") counts[e.campo] = (counts[e.campo] || 0) + 1;
+            });
+            return Object.entries(counts).map(([campo, n]) => {
+                const keys = campo === "origen" ? ["origen", "lugar_carga"] : [campo];
+                return `${keys.map(describe).join(" y ")}: sin dato valido en ${n} fila(s)`;
+            });
+        }
+
         function renderImportPreview(data) {
             const summary = data?.summary || {};
             const summaryEl = document.getElementById("import-preview-summary");
@@ -9884,6 +9904,9 @@
             const errorHtml = errors.length
                 ? `<div class="border-b border-red-100 bg-red-50 p-3 text-sm text-red-800">
                     <strong>${errors.length} error(es):</strong>
+                    ${describeImportErrorColumns(errors)
+                        .map((line) => `<div class="my-1 font-semibold">${escapeHtml(line)}</div>`)
+                        .join("")}
                     ${errors
                         .slice(0, 8)
                         .map((e) => `Fila ${escapeHtml(e.row)}: ${escapeHtml(e.message)}`)
