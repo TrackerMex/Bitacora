@@ -23500,13 +23500,9 @@
 
         function _puedeReabrirViaje(v, estadoOperativo) {
             if (!isAdminRole() || !v) return false;
-            if (String(v.estado) === "cancelado") {
-                // Los tramos cancelados solo se cargan con el filtro "Cancelado".
-                const filtroEstado =
-                    document.getElementById("viajes-filtro-estado")?.value ||
-                    "";
-                return filtroEstado === "cancelado";
-            }
+            // Un viaje cancelado siempre trae sus tramos cancelados (obtener_viajes.php),
+            // así que se puede reactivar con cualquier filtro.
+            if (String(v.estado) === "cancelado") return true;
             // Completado, en curso o planificado: basta un tramo completado.
             return (v.tramos || []).some(
                 (t) => String(t.estado) === "completado",
@@ -23554,7 +23550,7 @@
             if (esCancelado) {
                 if (opciones.tramoId) {
                     alert(
-                        "Para reactivar tramos de un viaje cancelado usa el filtro \"Cancelado\" y \"Reabrir viaje\".",
+                        "Para reactivar tramos de un viaje cancelado usa \"Reabrir viaje\".",
                     );
                     return;
                 }

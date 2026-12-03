@@ -177,10 +177,14 @@ try {
     }
 
     $where_sql = implode(" AND ", $where);
-    // Con el filtro "cancelado" se devuelven también los tramos cancelados,
-    // para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    // Un viaje cancelado trae también sus tramos cancelados, con cualquier
+    // filtro, para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    // Los viajes activos siguen sin mostrar sus tramos cancelados.
     $incluir_tramos_cancelados = $vista_kpis || $estado_f === "cancelado";
-    $estado_tramo_visible = $incluir_tramos_cancelados ? "" : "AND vt.estado <> 'cancelado'";
+    $tramo_visible = fn($alias_viaje) => $incluir_tramos_cancelados
+        ? ""
+        : "AND (vt.estado <> 'cancelado' OR $alias_viaje.estado = 'cancelado')";
+    $estado_tramo_visible = $tramo_visible("v");
 
     $sql_viajes = "
         SELECT
@@ -334,7 +338,7 @@ try {
                COALESCE(vt.salida_patio, v_match.fecha_inicio)
              )
             WHERE vt.viaje_id IN ($ph_v)
-              $estado_tramo_visible
+              {$tramo_visible("v_match")}
               AND vt.eliminado_at IS NULL
             ORDER BY vt.viaje_id ASC, vt.tramo_numero ASC
         ";
