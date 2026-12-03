@@ -10,7 +10,7 @@ Este proyecto se despliega como el servicio `bitacora` dentro del proyecto `trac
 - Dominio recomendado: `bitacora.trackergps.cloud`
 - URL de la app: `https://bitacora.trackergps.cloud/`
 
-La app se sirve en la raíz del dominio (`index.php` entrega `src/index.html` sin redirigir). Las rutas anteriores (`/bitacora_/`, `/src/index.html` y `/bitacora_/src/index.html`) redirigen con 301 a la raíz. Los endpoints PHP siguen en `/src/...`.
+La app se sirve en la raíz del dominio (`index.php` entrega `src/index.html` sin redirigir). Las rutas anteriores (`/bitacora_/`, `/src/index.html` y `/bitacora_/src/index.html`) siguen sirviendo la app sin redirigir: el proxy de producción reescribe `/` hacia una de ellas, y redirigirlas a la raíz causaba un bucle infinito. Los endpoints PHP siguen en `/src/...`.
 
 ## Variables de entorno
 

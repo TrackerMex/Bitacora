@@ -46,23 +46,10 @@
     # RewriteCond %{HTTPS} off
     # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-    # Esquema original de la petición: detrás de Traefik (Dokploy) Apache
-    # recibe HTTP, así que se toma de X-Forwarded-Proto.
-    RewriteRule ^ - [E=URL_SCHEME:http]
-    RewriteCond %{HTTPS} on [OR]
-    RewriteCond %{HTTP:X-Forwarded-Proto} =https
-    RewriteRule ^ - [E=URL_SCHEME:https]
-
     # URL limpia: la app se sirve en la raíz desde index.php.
-    # Producción: las rutas viejas (/bitacora_/, /src/index.html,
-    # /bitacora_/src/index.html) redirigen a la raíz del dominio.
-    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
-    RewriteCond %{THE_REQUEST} \s/(bitacora_/?|(bitacora_/)?src/index\.html)[\s?] [NC]
-    RewriteRule ^ %{ENV:URL_SCHEME}://%{HTTP_HOST}/ [R=301,L]
-
-    # Local (p. ej. XAMPP en /bitacora_/): solo se quita src/index.html.
-    RewriteCond %{THE_REQUEST} \s(/[^?\s]*?)src/index\.html[\s?] [NC]
-    RewriteRule ^ %{ENV:URL_SCHEME}://%{HTTP_HOST}%1 [R=301,L]
+    # Las rutas viejas (/bitacora_/, /src/index.html) NO se redirigen a la raíz:
+    # en producción el proxy (Caddy) reescribe "/" hacia una de ellas, y esa
+    # redirección hacía un bucle infinito (ERR_TOO_MANY_REDIRECTS).
 
 </IfModule>
 
