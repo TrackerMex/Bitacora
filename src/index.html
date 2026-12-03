@@ -9646,15 +9646,28 @@
                     labels.has(label),
                 ),
             );
+            // Lo que el backend exige (unidad, fecha, origen o lugar de carga, destino) no puede salir
+            // de una columna vacia en toda la hoja: rechazaria todas las filas. Si la plantilla apunta a
+            // una asi, se busca otra columna con datos; si no hay, se deja la de la plantilla.
+            const rows = importacionExcelState.rows || [];
+            const withData = new Set(
+                importacionExcelState.headers
+                    .filter((h) => rows.some((r) => String(r.values[h.label] ?? "").trim() !== ""))
+                    .map((h) => h.label),
+            );
+            const needsData = ["unidad", "fecha_inicio", "origen", "lugar_carga", "destino"];
             IMPORT_FIELDS.forEach((field) => {
-                if (next[field.key]) return;
+                const usable = (label) => !needsData.includes(field.key) || withData.has(label);
+                if (next[field.key] && usable(next[field.key])) return;
                 const aliases = [field.label, field.key, ...(field.aliases || [])].map(
                     normalizeImportHeader,
                 );
-                const match = normalizedHeaders.find((h) =>
-                    aliases.some(
-                        (alias) => h.normalized === alias || h.normalized.includes(alias),
-                    ),
+                const match = normalizedHeaders.find(
+                    (h) =>
+                        usable(h.label) &&
+                        aliases.some(
+                            (alias) => h.normalized === alias || h.normalized.includes(alias),
+                        ),
                 );
                 if (match) next[field.key] = match.label;
             });
