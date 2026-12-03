@@ -9138,12 +9138,12 @@
             {
                 key: "salida_patio",
                 label: "Salida patio",
-                aliases: ["salida patio", "salida programada", "salida"],
+                aliases: ["salida patio", "salida programada", "inicio de ruta", "salida"],
             },
             {
                 key: "cita_carga",
                 label: "Cita carga",
-                aliases: ["cita carga", "carga programada", "entrada carga"],
+                aliases: ["cita carga", "cita de carga", "carga programada", "entrada carga"],
             },
             {
                 key: "salida_carga",
@@ -9163,7 +9163,7 @@
             {
                 key: "regreso_origen_programado",
                 label: "Regreso programado",
-                aliases: ["regreso programado", "retorno programado"],
+                aliases: ["regreso programado", "retorno programado", "fecha de regreso"],
             },
             {
                 key: "instrucciones",
@@ -9392,6 +9392,7 @@
 
         function applyImportTemplate(template) {
             importacionExcelState.mapping = { ...(template?.mapeo || {}) };
+            if (importacionExcelState.headers.length) autoMapImportHeaders();
             renderImportMappingFields();
             updateImportFilterSummary();
             setImportStatus("Plantilla aplicada. Valida el archivo antes de confirmar.", "info");
@@ -9637,16 +9638,36 @@
                 ...h,
                 normalized: normalizeImportHeader(h.label),
             }));
-            const next = { ...importacionExcelState.mapping };
+            // Una plantilla o un archivo anterior puede apuntar a columnas que esta hoja ya no tiene:
+            // se descartan para que el auto-mapeo las vuelva a buscar.
+            const labels = new Set(importacionExcelState.headers.map((h) => h.label));
+            const next = Object.fromEntries(
+                Object.entries(importacionExcelState.mapping || {}).filter(([, label]) =>
+                    labels.has(label),
+                ),
+            );
+            // Lo que el backend exige (unidad, fecha, origen o lugar de carga, destino) no puede salir
+            // de una columna vacia en toda la hoja: rechazaria todas las filas. Si la plantilla apunta a
+            // una asi, se busca otra columna con datos; si no hay, se deja la de la plantilla.
+            const rows = importacionExcelState.rows || [];
+            const withData = new Set(
+                importacionExcelState.headers
+                    .filter((h) => rows.some((r) => String(r.values[h.label] ?? "").trim() !== ""))
+                    .map((h) => h.label),
+            );
+            const needsData = ["unidad", "fecha_inicio", "origen", "lugar_carga", "destino"];
             IMPORT_FIELDS.forEach((field) => {
-                if (next[field.key]) return;
+                const usable = (label) => !needsData.includes(field.key) || withData.has(label);
+                if (next[field.key] && usable(next[field.key])) return;
                 const aliases = [field.label, field.key, ...(field.aliases || [])].map(
                     normalizeImportHeader,
                 );
-                const match = normalizedHeaders.find((h) =>
-                    aliases.some(
-                        (alias) => h.normalized === alias || h.normalized.includes(alias),
-                    ),
+                const match = normalizedHeaders.find(
+                    (h) =>
+                        usable(h.label) &&
+                        aliases.some(
+                            (alias) => h.normalized === alias || h.normalized.includes(alias),
+                        ),
                 );
                 if (match) next[field.key] = match.label;
             });
@@ -9850,6 +9871,26 @@
                 .length;
         }
 
+        // Dice de que columna salio cada campo con error: si la plantilla apunta a una columna
+        // equivocada (existe pero viene vacia), se ve sin depurar.
+        function describeImportErrorColumns(errors) {
+            const mapping = importacionExcelState.mapping || {};
+            const describe = (key) => {
+                const label = IMPORT_FIELDS.find((f) => f.key === key)?.label || key;
+                return mapping[key]
+                    ? `${label} = columna "${mapping[key]}"`
+                    : `${label} sin columna asignada`;
+            };
+            const counts = {};
+            errors.forEach((e) => {
+                if (e.campo && e.campo !== "duplicado") counts[e.campo] = (counts[e.campo] || 0) + 1;
+            });
+            return Object.entries(counts).map(([campo, n]) => {
+                const keys = campo === "origen" ? ["origen", "lugar_carga"] : [campo];
+                return `${keys.map(describe).join(" y ")}: sin dato valido en ${n} fila(s)`;
+            });
+        }
+
         function renderImportPreview(data) {
             const summary = data?.summary || {};
             const summaryEl = document.getElementById("import-preview-summary");
@@ -9876,6 +9917,9 @@
             const errorHtml = errors.length
                 ? `<div class="border-b border-red-100 bg-red-50 p-3 text-sm text-red-800">
                     <strong>${errors.length} error(es):</strong>
+                    ${describeImportErrorColumns(errors)
+                        .map((line) => `<div class="my-1 font-semibold">${escapeHtml(line)}</div>`)
+                        .join("")}
                     ${errors
                         .slice(0, 8)
                         .map((e) => `Fila ${escapeHtml(e.row)}: ${escapeHtml(e.message)}`)
