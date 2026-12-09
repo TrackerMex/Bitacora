@@ -90,7 +90,59 @@ function db_column_exists_v($conn, $table, $column)
     return (bool) $row;
 }
 
+function to_datetime_v($v)
+{
+    $s = trim((string) ($v ?? ""));
+    if (preg_match("/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/", $s, $m)) {
+        return $m[1] . " " . $m[2] . (isset($m[3]) && $m[3] !== "" ? $m[3] : ":00");
+    }
+    return null;
+}
+
+function bind_params_v($stmt, $types, $params)
+{
+    if ($types === "") {
+        return;
+    }
+    $refs = [$types];
+    foreach ($params as $k => $v) {
+        $refs[] = &$params[$k];
+    }
+    call_user_func_array([$stmt, "bind_param"], $refs);
+}
+
+function fetch_all_v($conn, $sql, $types, $params, $contexto)
+{
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        throw new Exception("Error preparando $contexto: " . $conn->error);
+    }
+    bind_params_v($stmt, $types, $params);
+    if (!$stmt->execute()) {
+        throw new Exception("Error ejecutando $contexto: " . $stmt->error);
+    }
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $rows;
+}
+
+// Equivale a EXISTS (subconsulta), escrito como subconsulta escalar a
+// propósito: MariaDB convierte los EXISTS del WHERE en semi-joins que recorren
+// TODO el índice de viaje_tramos (crece con el histórico). Así el plan arranca
+// en viajes por el índice de fecha y solo consulta los tramos de cada viaje.
+function existe_fila_v($subconsulta)
+{
+    return "(($subconsulta LIMIT 1) IS NOT NULL)";
+}
+
 const RUTA_FRECUENTE_MIN_USOS = 5;
+const ORDENES_VIAJES = [
+    "reciente",
+    "salida_asc",
+    "salida_desc",
+    "estado",
+    "incidencias",
+];
 
 try {
     if ($_SERVER["REQUEST_METHOD"] !== "GET") {
@@ -118,189 +170,343 @@ try {
     $limit = min(max(intval($_GET["limit"] ?? 200), 1), 500);
     $offset = max(intval($_GET["offset"] ?? 0), 0);
 
+    // Filtros del listado paginado (todos opcionales).
+    $busqueda = mb_substr(trim((string) ($_GET["q"] ?? "")), 0, 100, "UTF-8");
+    $solo_activos = ($_GET["solo_activos"] ?? "") === "1";
+    $con_incidencias = ($_GET["con_incidencias"] ?? "") === "1";
+    $con_retraso = ($_GET["con_retraso"] ?? "") === "1";
+    $orden = in_array($_GET["orden"] ?? "", ORDENES_VIAJES, true)
+        ? $_GET["orden"]
+        : "reciente";
+    $incluir_resumen = ($_GET["incluir_resumen"] ?? "") === "1";
+
+    // Referencia de "ahora" para calcular retrasos. El navegador manda su hora
+    // local para que el servidor calcule igual que el frontend.
+    $ahora = to_datetime_v($_GET["ahora"] ?? "");
+    if ($ahora) {
+        $stmt_ahora = $conn->prepare("SET @bitacora_ahora = CAST(? AS DATETIME)");
+        $stmt_ahora->bind_param("s", $ahora);
+        $stmt_ahora->execute();
+        $stmt_ahora->close();
+    } else {
+        $conn->query("SET @bitacora_ahora = NOW()");
+    }
+
+    $has_regreso_origen = db_column_exists_v(
+        $conn,
+        "viaje_tramos",
+        "requiere_regreso_origen",
+    );
+
     $estados_validos = ["planificado", "en_curso", "completado", "cancelado"];
 
-    $where = ["c.activo = 1", "u.activo = 1", "v.eliminado_at IS NULL"];
-    $types = "";
-    $params = [];
+    // Con el filtro "cancelado" se devuelven también los tramos cancelados,
+    // para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    $incluir_tramos_cancelados = $vista_kpis || $estado_f === "cancelado";
+    $estado_tramo_visible = $incluir_tramos_cancelados ? "" : "AND vt.estado <> 'cancelado'";
+
+    // Tramos que el listado muestra del viaje v (mismo criterio que $estado_tramo_visible).
+    $tramo_visible = function ($a) use ($incluir_tramos_cancelados) {
+        return "$a.viaje_id = v.id AND $a.eliminado_at IS NULL" .
+            ($incluir_tramos_cancelados ? "" : " AND $a.estado <> 'cancelado'");
+    };
+
+    // Misma regla que _calcRetrasoTramo() del frontend.
+    $retraso_tramo = function ($a) use ($has_regreso_origen) {
+        $regreso = $has_regreso_origen
+            ? " OR ($a.requiere_regreso_origen = 1
+                    AND $a.regreso_origen_programado IS NOT NULL
+                    AND COALESCE($a.regreso_origen_real, @bitacora_ahora) > $a.regreso_origen_programado)"
+            : "";
+        return "$a.estado <> 'cancelado' AND (
+                ($a.estado IN ('pendiente', 'en_curso')
+                    AND $a.salida_patio IS NOT NULL
+                    AND COALESCE($a.salida_patio_real, @bitacora_ahora) > $a.salida_patio)
+             OR ($a.estado = 'en_curso'
+                    AND $a.cita_carga IS NOT NULL
+                    AND COALESCE($a.cita_carga_real, @bitacora_ahora) > $a.cita_carga)
+             OR ($a.descarga_programada IS NOT NULL
+                    AND COALESCE($a.descarga_real, @bitacora_ahora) > $a.descarga_programada)
+             $regreso)";
+    };
+
+    $sql_viaje_con_retraso = "(v.estado <> 'cancelado' AND " . existe_fila_v(
+        "SELECT 1 FROM viaje_tramos tr
+          WHERE " . $tramo_visible("tr") . " AND " . $retraso_tramo("tr"),
+    ) . ")";
+    $sql_viaje_con_incidencias = existe_fila_v(
+        "SELECT 1
+           FROM viaje_incidencias vi
+          INNER JOIN viaje_tramos ti ON ti.id = vi.tramo_id
+          WHERE vi.viaje_id = v.id AND " . $tramo_visible("ti"),
+    );
+
+    // Condiciones del WHERE. Cada una lleva sus parámetros y una clave para
+    // poder excluirla (las facetas de unidad ignoran el filtro de unidad).
+    $conds = [];
+    $agregar_cond = function ($sql, $types = "", $params = [], $clave = "") use (&$conds) {
+        $conds[] = [$sql, $types, $params, $clave];
+    };
+
+    $agregar_cond("c.activo = 1");
+    $agregar_cond("u.activo = 1");
+    $agregar_cond("v.eliminado_at IS NULL");
 
     if (count($cliente_ids) > 0) {
         $ph = implode(",", array_fill(0, count($cliente_ids), "?"));
-        $where[] = "v.cliente_id IN ($ph)";
-        $types .= str_repeat("i", count($cliente_ids));
-        foreach ($cliente_ids as $id) {
-            $params[] = $id;
-        }
+        $agregar_cond(
+            "v.cliente_id IN ($ph)",
+            str_repeat("i", count($cliente_ids)),
+            $cliente_ids,
+        );
     } elseif ($vista_kpis || isset($_GET["cliente_ids"]) || !$es_admin) {
-        $where[] = "1 = 0";
+        $agregar_cond("1 = 0");
     }
 
     if ($unidad_id > 0) {
-        $where[] = "v.unidad_id = ?";
-        $types .= "i";
-        $params[] = $unidad_id;
+        $agregar_cond("v.unidad_id = ?", "i", [$unidad_id], "unidad");
     }
 
     if ($fecha_desde) {
-        $where[] =
-            "(v.fecha_fin >= ? OR (v.fecha_fin IS NULL AND v.fecha_inicio >= ?))";
-        $types .= "ss";
-        $params[] = $fecha_desde;
-        $params[] = $fecha_desde;
+        $agregar_cond(
+            "(v.fecha_fin >= ? OR (v.fecha_fin IS NULL AND v.fecha_inicio >= ?))",
+            "ss",
+            [$fecha_desde, $fecha_desde],
+        );
     }
     if ($fecha_hasta) {
-        $where[] = "v.fecha_inicio <= ?";
-        $types .= "s";
-        $params[] = $fecha_hasta;
+        $agregar_cond("v.fecha_inicio <= ?", "s", [$fecha_hasta]);
     }
 
     if (in_array($estado_f, $estados_validos, true)) {
-        $where[] = "v.estado = ?";
-        $types .= "s";
-        $params[] = $estado_f;
+        $agregar_cond("v.estado = ?", "s", [$estado_f]);
     }
 
     // El listado de viajes conserva su visibilidad. Los KPIs incluyen cancelaciones operativas.
     // El listado normal solo muestra viajes con al menos un tramo activo.
     $estado_tramo_activo = $vista_kpis ? "" : "AND vt_activos.estado <> 'cancelado'";
     if ($estado_f !== "cancelado") {
-        $tiene_tramo_visible = "EXISTS (
-            SELECT 1
-              FROM viaje_tramos vt_activos
-             WHERE vt_activos.viaje_id = v.id
-               $estado_tramo_activo
-               AND vt_activos.eliminado_at IS NULL
-        )";
-        $where[] = $vista_kpis
-            ? "(v.estado = 'cancelado' OR $tiene_tramo_visible)"
-            : $tiene_tramo_visible;
+        $tiene_tramo_visible = existe_fila_v(
+            "SELECT 1
+               FROM viaje_tramos vt_activos
+              WHERE vt_activos.viaje_id = v.id
+                $estado_tramo_activo
+                AND vt_activos.eliminado_at IS NULL",
+        );
+        $agregar_cond(
+            $vista_kpis
+                ? "(v.estado = 'cancelado' OR $tiene_tramo_visible)"
+                : $tiene_tramo_visible,
+        );
     }
 
-    $where_sql = implode(" AND ", $where);
-    // Con el filtro "cancelado" se devuelven también los tramos cancelados,
-    // para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
-    $incluir_tramos_cancelados = $vista_kpis || $estado_f === "cancelado";
-    $estado_tramo_visible = $incluir_tramos_cancelados ? "" : "AND vt.estado <> 'cancelado'";
+    if ($solo_activos) {
+        $agregar_cond("v.estado NOT IN ('completado', 'cancelado')");
+    }
+    if ($con_retraso) {
+        $agregar_cond($sql_viaje_con_retraso);
+    }
+    if ($con_incidencias) {
+        $agregar_cond($sql_viaje_con_incidencias);
+    }
 
-    $sql_viajes = "
-        SELECT
-            v.id                       AS viaje_id,
-            v.cliente_id,
-            c.nombre                   AS cliente,
-            v.unidad_id,
-            u.economico                AS unidad,
-            u.placas,
-            u.operador,
-            u.telefonos                AS telefono,
-            u.equipos                  AS id_equipos,
-            v.folio,
-            v.fecha_inicio,
-            v.fecha_fin,
-            v.estado,
-            v.notas,
-            v.created_by_usuario_id,
-            CASE
-              WHEN v.created_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
-              THEN DATE_SUB(v.created_at, INTERVAL 6 HOUR)
-              ELSE v.created_at
-            END AS created_at,
-            CASE
-              WHEN v.updated_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
-              THEN DATE_SUB(v.updated_at, INTERVAL 6 HOUR)
-              ELSE v.updated_at
-            END AS updated_at,
-            COUNT(vt.id)               AS total_tramos,
-            SUM(vt.estado = 'completado') AS tramos_completados,
-            MIN(vt.salida_patio)       AS primera_salida,
-            MAX(vt.descarga_programada) AS ultima_descarga
+    if ($busqueda !== "") {
+        // utf8mb4_unicode_ci: la búsqueda ignora mayúsculas y acentos.
+        $like = "%" . addcslashes($busqueda, "%_\\") . "%";
+        $agregar_cond(
+            "(v.folio LIKE ?
+              OR u.economico LIKE ?
+              OR u.placas LIKE ?
+              OR u.operador LIKE ?
+              OR c.nombre LIKE ?
+              OR " . existe_fila_v(
+                "SELECT 1 FROM viaje_tramos tq
+                  WHERE " . $tramo_visible("tq") . "
+                    AND (tq.ruta LIKE ? OR tq.origen LIKE ? OR tq.lugar_carga LIKE ?
+                         OR tq.destino LIKE ? OR tq.instrucciones LIKE ?)",
+            ) . ")",
+            str_repeat("s", 10),
+            array_fill(0, 10, $like),
+        );
+    }
+
+    $armar_where = function ($excluir = "") use (&$conds) {
+        $sql = [];
+        $types = "";
+        $params = [];
+        foreach ($conds as [$c_sql, $c_types, $c_params, $c_clave]) {
+            if ($excluir !== "" && $c_clave === $excluir) {
+                continue;
+            }
+            $sql[] = $c_sql;
+            $types .= $c_types;
+            foreach ($c_params as $p) {
+                $params[] = $p;
+            }
+        }
+        return [implode(" AND ", $sql), $types, $params];
+    };
+
+    [$where_sql, $types, $params] = $armar_where();
+
+    $from_sql = "
         FROM viajes v
         INNER JOIN clientes c ON c.id = v.cliente_id
         INNER JOIN unidades u ON u.id = v.unidad_id
-        LEFT JOIN viaje_tramos vt
-          ON vt.viaje_id = v.id
-         $estado_tramo_visible
-         AND vt.eliminado_at IS NULL
-        WHERE $where_sql
-        GROUP BY v.id
-        ORDER BY v.fecha_inicio DESC, v.created_at DESC, v.id DESC
-        LIMIT ? OFFSET ?
     ";
 
-    $types_pag = $types . "ii";
-    $params_pag = array_merge($params, [$limit, $offset]);
+    // ── Fase 1: ids de la página ────────────────────────────────────────────
+    // Se ordena y pagina solo sobre viajes (índices), sin agregar tramos de
+    // todo el universo. El detalle se arma después únicamente para la página.
+    $sql_salida = "COALESCE((
+            SELECT MIN(ts.salida_patio) FROM viaje_tramos ts
+             WHERE " . $tramo_visible("ts") . "
+        ), v.created_at)";
+    $sql_num_incidencias = "(
+            SELECT COUNT(*)
+              FROM viaje_incidencias vi2
+             INNER JOIN viaje_tramos ti2 ON ti2.id = vi2.tramo_id
+             WHERE vi2.viaje_id = v.id AND " . $tramo_visible("ti2") . "
+        )";
+    $ordenes_sql = [
+        "reciente" => "v.fecha_inicio DESC, v.created_at DESC, v.id DESC",
+        "salida_asc" =>
+            "orden_salida ASC, orden_retraso DESC, orden_incidencias DESC, v.created_at ASC, v.id ASC",
+        "salida_desc" =>
+            "orden_salida DESC, orden_retraso DESC, orden_incidencias DESC, v.id DESC",
+        "estado" =>
+            "FIELD(v.estado, 'en_curso', 'planificado', 'completado', 'cancelado') ASC, orden_salida DESC, v.id DESC",
+        "incidencias" =>
+            "orden_incidencias DESC, orden_retraso DESC, orden_salida DESC, v.id DESC",
+    ];
+    $select_orden = $orden === "reciente"
+        ? ""
+        : ",
+            $sql_salida AS orden_salida,
+            $sql_viaje_con_retraso AS orden_retraso,
+            $sql_num_incidencias AS orden_incidencias";
 
-    $stmt = $conn->prepare($sql_viajes);
-    if (!$stmt) {
-        throw new Exception(
-            "Error preparando consulta de viajes: " . $conn->error,
-        );
-    }
+    $filas_ids = fetch_all_v(
+        $conn,
+        "SELECT v.id $select_orden
+           $from_sql
+          WHERE $where_sql
+          ORDER BY {$ordenes_sql[$orden]}
+          LIMIT ? OFFSET ?",
+        $types . "ii",
+        array_merge($params, [$limit, $offset]),
+        "página de viajes",
+    );
+    $page_ids = array_map(function ($r) {
+        return (int) $r["id"];
+    }, $filas_ids);
 
-    if (count($params_pag)) {
-        $refs = [$types_pag];
-        $copy = $params_pag;
-        foreach ($copy as $k => $v) {
-            $refs[] = &$copy[$k];
-        }
-        call_user_func_array([$stmt, "bind_param"], $refs);
-    }
-
-    if (!$stmt->execute()) {
-        throw new Exception("Error ejecutando consulta: " . $stmt->error);
-    }
-
-    $result = $stmt->get_result();
+    // ── Fase 2: detalle solo de la página ───────────────────────────────────
     $viajes = [];
     $viaje_ids = [];
 
-    while ($row = $result->fetch_assoc()) {
-        $vid = (int) $row["viaje_id"];
-        $viaje_ids[] = $vid;
+    if (count($page_ids) > 0) {
+        $ph_page = implode(",", array_fill(0, count($page_ids), "?"));
+        $sql_viajes = "
+            SELECT
+                v.id                       AS viaje_id,
+                v.cliente_id,
+                c.nombre                   AS cliente,
+                v.unidad_id,
+                u.economico                AS unidad,
+                u.placas,
+                u.operador,
+                u.telefonos                AS telefono,
+                u.equipos                  AS id_equipos,
+                v.folio,
+                v.fecha_inicio,
+                v.fecha_fin,
+                v.estado,
+                v.notas,
+                v.created_by_usuario_id,
+                CASE
+                  WHEN v.created_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
+                  THEN DATE_SUB(v.created_at, INTERVAL 6 HOUR)
+                  ELSE v.created_at
+                END AS created_at,
+                CASE
+                  WHEN v.updated_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
+                  THEN DATE_SUB(v.updated_at, INTERVAL 6 HOUR)
+                  ELSE v.updated_at
+                END AS updated_at,
+                COUNT(vt.id)               AS total_tramos,
+                SUM(vt.estado = 'completado') AS tramos_completados,
+                MIN(vt.salida_patio)       AS primera_salida,
+                MAX(vt.descarga_programada) AS ultima_descarga
+            FROM viajes v
+            INNER JOIN clientes c ON c.id = v.cliente_id
+            INNER JOIN unidades u ON u.id = v.unidad_id
+            LEFT JOIN viaje_tramos vt
+              ON vt.viaje_id = v.id
+             $estado_tramo_visible
+             AND vt.eliminado_at IS NULL
+            WHERE v.id IN ($ph_page)
+            GROUP BY v.id
+        ";
+        $filas_detalle = fetch_all_v(
+            $conn,
+            $sql_viajes,
+            str_repeat("i", count($page_ids)),
+            $page_ids,
+            "detalle de viajes",
+        );
+        $detalle_por_id = [];
+        foreach ($filas_detalle as $row) {
+            $detalle_por_id[(int) $row["viaje_id"]] = $row;
+        }
 
-        $es_multi_dia =
-            $row["fecha_fin"] !== null &&
-            $row["fecha_fin"] !== $row["fecha_inicio"];
+        // Respeta el orden de la fase 1.
+        foreach ($page_ids as $vid) {
+            if (!isset($detalle_por_id[$vid])) {
+                continue;
+            }
+            $row = $detalle_por_id[$vid];
+            $viaje_ids[] = $vid;
 
-        $viajes[$vid] = [
-            "viaje_id" => $vid,
-            "cliente_id" => (int) $row["cliente_id"],
-            "cliente" => (string) $row["cliente"],
-            "unidad_id" => (int) $row["unidad_id"],
-            "unidad" => (string) $row["unidad"],
-            "placas" => (string) $row["placas"],
-            "operador" => (string) $row["operador"],
-            "telefono" => (string) $row["telefono"],
-            "id_equipos" => (string) $row["id_equipos"],
-            "folio" => (string) $row["folio"],
-            "fecha_inicio" => (string) $row["fecha_inicio"],
-            "fecha_fin" => $row["fecha_fin"]
-                ? (string) $row["fecha_fin"]
-                : null,
-            "es_multi_dia" => $es_multi_dia,
-            "estado" => (string) $row["estado"],
-            "notas" => $row["notas"] ? (string) $row["notas"] : null,
-            "total_tramos" => (int) $row["total_tramos"],
-            "tramos_completados" => (int) $row["tramos_completados"],
-            "primera_salida" => $row["primera_salida"]
-                ? (string) $row["primera_salida"]
-                : null,
-            "ultima_descarga" => $row["ultima_descarga"]
-                ? (string) $row["ultima_descarga"]
-                : null,
-            "created_at" => (string) $row["created_at"],
-            "updated_at" => (string) $row["updated_at"],
-            "tramos" => [],
-        ];
+            $es_multi_dia =
+                $row["fecha_fin"] !== null &&
+                $row["fecha_fin"] !== $row["fecha_inicio"];
+
+            $viajes[$vid] = [
+                "viaje_id" => $vid,
+                "cliente_id" => (int) $row["cliente_id"],
+                "cliente" => (string) $row["cliente"],
+                "unidad_id" => (int) $row["unidad_id"],
+                "unidad" => (string) $row["unidad"],
+                "placas" => (string) $row["placas"],
+                "operador" => (string) $row["operador"],
+                "telefono" => (string) $row["telefono"],
+                "id_equipos" => (string) $row["id_equipos"],
+                "folio" => (string) $row["folio"],
+                "fecha_inicio" => (string) $row["fecha_inicio"],
+                "fecha_fin" => $row["fecha_fin"]
+                    ? (string) $row["fecha_fin"]
+                    : null,
+                "es_multi_dia" => $es_multi_dia,
+                "estado" => (string) $row["estado"],
+                "notas" => $row["notas"] ? (string) $row["notas"] : null,
+                "total_tramos" => (int) $row["total_tramos"],
+                "tramos_completados" => (int) $row["tramos_completados"],
+                "primera_salida" => $row["primera_salida"]
+                    ? (string) $row["primera_salida"]
+                    : null,
+                "ultima_descarga" => $row["ultima_descarga"]
+                    ? (string) $row["ultima_descarga"]
+                    : null,
+                "created_at" => (string) $row["created_at"],
+                "updated_at" => (string) $row["updated_at"],
+                "tramos" => [],
+            ];
+        }
     }
-    $stmt->close();
 
     if ($con_tramos && count($viaje_ids) > 0) {
         $ph_v = implode(",", array_fill(0, count($viaje_ids), "?"));
-        $has_regreso_origen = db_column_exists_v(
-            $conn,
-            "viaje_tramos",
-            "requiere_regreso_origen",
-        );
         $select_regreso_origen = $has_regreso_origen
             ? "vt.requiere_regreso_origen,
                 vt.regreso_origen_programado,
@@ -552,31 +758,65 @@ try {
         }
     }
 
-    $sql_count = "
-        SELECT COUNT(DISTINCT v.id) AS total
-        FROM viajes v
-        INNER JOIN clientes c ON c.id = v.cliente_id
-        INNER JOIN unidades u ON u.id = v.unidad_id
-        WHERE $where_sql
-    ";
-
-    $stmt_c = $conn->prepare($sql_count);
-    if (!$stmt_c) {
-        throw new Exception("Error preparando conteo: " . $conn->error);
+    if ($incluir_resumen) {
+        $sql_count = "
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(v.estado = 'planificado'), 0) AS planificados,
+                COALESCE(SUM(v.estado = 'en_curso'), 0)    AS en_curso,
+                COALESCE(SUM(v.estado = 'completado'), 0)  AS completados,
+                COALESCE(SUM(v.estado = 'cancelado'), 0)   AS cancelados,
+                COALESCE(SUM(v.estado NOT IN ('completado', 'cancelado')), 0) AS activos,
+                COALESCE(SUM(v.estado = 'en_curso' AND $sql_viaje_con_retraso), 0)
+                    AS en_curso_con_retraso,
+                COALESCE(SUM(v.estado = 'completado' AND $sql_viaje_con_retraso), 0)
+                    AS completados_con_retraso,
+                COALESCE(SUM(v.estado NOT IN ('completado', 'cancelado') AND $sql_viaje_con_incidencias), 0)
+                    AS activos_con_incidencias
+            $from_sql
+            WHERE $where_sql
+        ";
+    } else {
+        $sql_count = "SELECT COUNT(*) AS total $from_sql WHERE $where_sql";
     }
 
-    if (count($params)) {
-        $refs_c = [$types];
-        $copy_c = $params;
-        foreach ($copy_c as $k => $v) {
-            $refs_c[] = &$copy_c[$k];
+    $fila_count = fetch_all_v($conn, $sql_count, $types, $params, "conteo")[0] ?? [];
+    $total = (int) ($fila_count["total"] ?? 0);
+
+    if ($incluir_resumen) {
+        $resumen = [];
+        foreach ($fila_count as $k => $val) {
+            $resumen[$k] = (int) $val;
         }
-        call_user_func_array([$stmt_c, "bind_param"], $refs_c);
-    }
+        $response["resumen"] = $resumen;
 
-    $stmt_c->execute();
-    $total = (int) $stmt_c->get_result()->fetch_assoc()["total"];
-    $stmt_c->close();
+        // Opciones del filtro de unidad: todo el universo filtrado, sin el
+        // propio filtro de unidad.
+        [$where_f, $types_f, $params_f] = $armar_where("unidad");
+        $filas_unidades = fetch_all_v(
+            $conn,
+            "SELECT u.id AS unidad_id, u.economico AS unidad, c.nombre AS cliente,
+                    COUNT(*) AS viajes
+               $from_sql
+              WHERE $where_f
+              GROUP BY u.id, u.economico, c.nombre
+              ORDER BY u.economico, c.nombre
+              LIMIT 2000",
+            $types_f,
+            $params_f,
+            "unidades del filtro",
+        );
+        $response["facetas"] = [
+            "unidades" => array_map(function ($r) {
+                return [
+                    "unidad_id" => (int) $r["unidad_id"],
+                    "unidad" => (string) $r["unidad"],
+                    "cliente" => (string) $r["cliente"],
+                    "viajes" => (int) $r["viajes"],
+                ];
+            }, $filas_unidades),
+        ];
+    }
 
     $response["success"] = true;
     $response["message"] = "Viajes obtenidos correctamente";
@@ -585,6 +825,7 @@ try {
     $response["total"] = $total;
     $response["limit"] = $limit;
     $response["offset"] = $offset;
+    $response["orden"] = $orden;
 } catch (Exception $e) {
     http_response_code(informes_exception_code($e));
     $response["success"] = false;

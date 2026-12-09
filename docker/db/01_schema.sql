@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS viajes (
   KEY idx_viajes_estado (estado),
   KEY idx_viajes_fecha_inicio (fecha_inicio),
   KEY idx_viajes_eliminado (eliminado_at),
+  KEY idx_viajes_cliente_vigentes_fecha (cliente_id, eliminado_at, fecha_inicio, fecha_fin),
   CONSTRAINT fk_viajes_cliente
     FOREIGN KEY (cliente_id) REFERENCES clientes (id)
     ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -186,6 +187,7 @@ CREATE TABLE IF NOT EXISTS viaje_tramos (
   KEY idx_viaje_tramos_viaje_numero (viaje_id, tramo_numero),
   KEY idx_viaje_tramos_estado (estado),
   KEY idx_viaje_tramos_eliminado (eliminado_at),
+  KEY idx_viaje_tramos_viaje_visibles (viaje_id, eliminado_at, estado, salida_patio),
   CONSTRAINT fk_viaje_tramos_viaje
     FOREIGN KEY (viaje_id) REFERENCES viajes (id)
     ON DELETE CASCADE ON UPDATE CASCADE
@@ -616,5 +618,75 @@ CREATE TABLE IF NOT EXISTS migration_map (
   UNIQUE KEY uq_migration_map_source (source_system, source_entity, source_key),
   KEY idx_migration_map_target (target_table, target_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Notificaciones de planificación (2026-12-09_paginacion_notificaciones.sql)
+--   src/notificaciones/*: detección de viajes registrados por clientes.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notificaciones (
+  id                  INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  tipo                VARCHAR(40)      NOT NULL,
+  cliente_id          INT(10) UNSIGNED NOT NULL,
+  creador_usuario_id  INT(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = viaje sin usuario creador',
+  lote_fecha          DATE             NOT NULL,
+  total_viajes        INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  fecha_viaje_desde   DATE             NULL DEFAULT NULL,
+  fecha_viaje_hasta   DATE             NULL DEFAULT NULL,
+  ultimo_viaje_id     INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  registrado_at       DATETIME         NOT NULL COMMENT 'Último registro de viaje del lote',
+  created_at          DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_notificaciones_lote (tipo, cliente_id, creador_usuario_id, lote_fecha),
+  KEY idx_notificaciones_tipo_registrado (tipo, registrado_at),
+  CONSTRAINT fk_notificaciones_cliente
+    FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Qué viajes ya se notificaron. La PK sobre viaje_id hace la detección
+-- idempotente: un viaje nunca se cuenta dos veces.
+CREATE TABLE IF NOT EXISTS notificacion_viajes (
+  viaje_id         INT(10) UNSIGNED NOT NULL,
+  notificacion_id  INT(10) UNSIGNED NOT NULL,
+  PRIMARY KEY (viaje_id),
+  KEY idx_notificacion_viajes_notificacion (notificacion_id),
+  CONSTRAINT fk_notificacion_viajes_notificacion
+    FOREIGN KEY (notificacion_id) REFERENCES notificaciones (id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_notificacion_viajes_viaje
+    FOREIGN KEY (viaje_id) REFERENCES viajes (id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Estado de lectura por usuario. viajes_leidos guarda cuántos viajes tenía
+-- el lote cuando se leyó: no leídos = total_viajes - viajes_leidos.
+CREATE TABLE IF NOT EXISTS notificacion_lecturas (
+  usuario_id       INT(10) UNSIGNED NOT NULL,
+  notificacion_id  INT(10) UNSIGNED NOT NULL,
+  viajes_leidos    INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  leida_at         DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (usuario_id, notificacion_id),
+  KEY idx_notificacion_lecturas_notificacion (notificacion_id),
+  CONSTRAINT fk_notificacion_lecturas_usuario
+    FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_notificacion_lecturas_notificacion
+    FOREIGN KEY (notificacion_id) REFERENCES notificaciones (id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Parámetros del detector.
+CREATE TABLE IF NOT EXISTS notificaciones_estado (
+  clave       VARCHAR(60) NOT NULL,
+  valor       BIGINT      NOT NULL DEFAULT 0,
+  updated_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (clave)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Línea base: solo se notifican viajes creados DESPUÉS de esta migración,
+-- para no inundar la campana con el histórico.
+INSERT IGNORE INTO notificaciones_estado (clave, valor)
+SELECT 'planificacion_baseline_viaje_id', COALESCE(MAX(id), 0) FROM viajes;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -16,7 +16,8 @@
         <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-        <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+        <!-- Versión fija: con @latest un cambio de Lucide provocó un ciclo infinito de re-render de íconos. -->
+        <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
         <link
             href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"
             rel="stylesheet"
@@ -631,6 +632,218 @@
                 color: var(--color-muted);
                 font-size: 0.74rem;
                 line-height: 1.35;
+            }
+            /* ── Paginación del listado de viajes ── */
+            .viajes-pagination {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                margin-top: 0.85rem;
+                border: 1px solid var(--color-line);
+                border-radius: 0.85rem;
+                background: var(--color-card);
+                padding: 0.65rem 0.75rem;
+                box-shadow: var(--shadow-resting);
+            }
+            .viajes-pagination.hidden {
+                display: none;
+            }
+            .viajes-pagination-info {
+                color: var(--color-muted);
+                font-size: 0.8rem;
+            }
+            .viajes-pagination-info strong,
+            .viajes-pagination-page {
+                color: var(--color-text);
+                font-weight: 750;
+                font-variant-numeric: tabular-nums;
+            }
+            .viajes-pagination-controls {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.4rem;
+            }
+            .viajes-pagination-btn {
+                min-height: 2.25rem;
+                padding: 0.45rem 0.7rem;
+                font-size: 0.8rem;
+            }
+            .viajes-pagination-btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+            .viajes-pagination-page {
+                padding: 0 0.35rem;
+                font-size: 0.8rem;
+            }
+            .viajes-pagination-size {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                margin-left: 0.35rem;
+                color: var(--color-muted);
+                font-size: 0.78rem;
+            }
+            .viajes-pagination-size select {
+                min-height: 2.25rem;
+                border: 1px solid var(--color-line-strong);
+                border-radius: 0.625rem;
+                background: var(--color-card);
+                padding: 0.3rem 0.5rem;
+                font-size: 0.8rem;
+            }
+            /* ── Notificaciones de planificación ── */
+            .notif-wrap {
+                position: relative;
+            }
+            .notif-wrap.hidden,
+            .notif-panel.hidden {
+                display: none;
+            }
+            .notif-panel {
+                position: absolute;
+                top: calc(100% + 0.5rem);
+                right: 0;
+                z-index: 60;
+                width: min(24rem, calc(100vw - 2rem));
+                max-height: min(32rem, 75vh);
+                display: flex;
+                flex-direction: column;
+                border: 1px solid var(--color-line);
+                border-radius: 0.85rem;
+                background: var(--color-card);
+                box-shadow: 0 12px 32px rgba(17, 24, 39, 0.16);
+                text-align: left;
+            }
+            .notif-panel-head {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 0.75rem;
+                border-bottom: 1px solid var(--color-line);
+                padding: 0.8rem 0.9rem;
+            }
+            .notif-panel-title {
+                color: var(--color-text);
+                font-size: 0.92rem;
+                font-weight: 800;
+            }
+            .notif-panel-sub {
+                margin-top: 0.1rem;
+                color: var(--color-muted);
+                font-size: 0.74rem;
+            }
+            .notif-link {
+                flex-shrink: 0;
+                border-radius: 0.4rem;
+                color: oklch(0.45 0.17 265);
+                font-size: 0.74rem;
+                font-weight: 700;
+                padding: 0.15rem 0.25rem;
+            }
+            .notif-link:hover {
+                text-decoration: underline;
+            }
+            .notif-link:disabled {
+                color: var(--color-muted);
+                text-decoration: none;
+                cursor: default;
+            }
+            .notif-list {
+                overflow-y: auto;
+                margin: 0;
+                padding: 0.3rem;
+                list-style: none;
+            }
+            .notif-item {
+                display: flex;
+                width: 100%;
+                gap: 0.65rem;
+                border-radius: 0.6rem;
+                padding: 0.65rem;
+                text-align: left;
+                transition: background-color 160ms var(--ease-out);
+            }
+            .notif-item:hover,
+            .notif-item:focus-visible {
+                background: oklch(0.965 0.012 265);
+            }
+            .notif-item.is-unread {
+                background: oklch(0.97 0.025 265);
+            }
+            .notif-dot {
+                flex-shrink: 0;
+                width: 0.55rem;
+                height: 0.55rem;
+                margin-top: 0.38rem;
+                border-radius: 9999px;
+                background: transparent;
+            }
+            .notif-item.is-unread .notif-dot {
+                background: oklch(0.55 0.2 265);
+            }
+            .notif-item-text {
+                color: var(--color-text);
+                font-size: 0.84rem;
+                line-height: 1.35;
+            }
+            .notif-item-meta {
+                margin-top: 0.2rem;
+                color: var(--color-muted);
+                font-size: 0.74rem;
+                line-height: 1.35;
+            }
+            .notif-chip {
+                display: inline-block;
+                margin-left: 0.3rem;
+                border-radius: 9999px;
+                background: oklch(0.55 0.2 265);
+                color: #fff;
+                font-size: 0.68rem;
+                font-weight: 800;
+                padding: 0.05rem 0.45rem;
+                vertical-align: 0.08rem;
+            }
+            .notif-empty {
+                color: var(--color-muted);
+                font-size: 0.82rem;
+                padding: 1.4rem 0.9rem;
+                text-align: center;
+            }
+            .notif-panel-foot {
+                border-top: 1px solid var(--color-line);
+                padding: 0.55rem 0.9rem;
+                color: var(--color-muted);
+                font-size: 0.74rem;
+            }
+            .notif-panel-foot:empty {
+                display: none;
+            }
+            .notif-popup-list {
+                max-height: min(22rem, 50vh);
+                overflow-y: auto;
+                margin: 0;
+                padding: 0.35rem 1rem;
+                list-style: none;
+            }
+            .notif-popup-item {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.85rem;
+                border-bottom: 1px solid var(--color-line);
+                padding: 0.75rem 0.25rem;
+            }
+            .notif-popup-item:last-child {
+                border-bottom: 0;
+            }
+            .notif-popup-more {
+                color: var(--color-muted);
+                font-size: 0.78rem;
+                padding: 0.6rem 0.25rem;
             }
             .viajes-context-counters {
                 flex: 1 1 auto;
@@ -5760,6 +5973,67 @@
                             >0</span
                         >
                     </button>
+                    <div
+                        id="notif-planificacion-wrap"
+                        class="notif-wrap hidden"
+                    >
+                        <button
+                            id="notif-planificacion-button"
+                            type="button"
+                            onclick="toggleNotificacionesPlanificacion()"
+                            class="relative rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-indigo-800 hover:bg-indigo-100"
+                            aria-label="Planificaciones registradas por clientes"
+                            aria-haspopup="true"
+                            aria-expanded="false"
+                            aria-controls="notif-planificacion-panel"
+                            title="Planificaciones registradas"
+                        >
+                            <i
+                                data-lucide="calendar-plus"
+                                class="app-icon"
+                                aria-hidden="true"
+                            ></i>
+                            <span
+                                id="notif-planificacion-count"
+                                class="absolute -right-2 -top-2 hidden min-w-5 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-xs font-bold text-white"
+                                >0</span
+                            >
+                        </button>
+                        <div
+                            id="notif-planificacion-panel"
+                            class="notif-panel hidden"
+                            role="region"
+                            aria-label="Planificaciones registradas"
+                        >
+                            <div class="notif-panel-head">
+                                <div>
+                                    <div class="notif-panel-title">
+                                        Planificaciones registradas
+                                    </div>
+                                    <div class="notif-panel-sub">
+                                        Viajes que los clientes cargaron en el
+                                        Planificador (últimos 14 días)
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    id="notif-marcar-todas"
+                                    class="notif-link"
+                                    onclick="marcarTodasNotificacionesPlanificacion()"
+                                >
+                                    Marcar todas como leídas
+                                </button>
+                            </div>
+                            <ul
+                                id="notif-planificacion-lista"
+                                class="notif-list"
+                            ></ul>
+                            <div
+                                id="notif-planificacion-footer"
+                                class="notif-panel-foot"
+                            ></div>
+                        </div>
+                    </div>
                     <span
                         id="username-display"
                         class="text-sm font-medium text-gray-700"
@@ -7339,7 +7613,7 @@
                                     type="date"
                                     id="viajes-fecha-desde"
                                     class="viajes-control"
-                                    onchange="loadViajesFromDb()"
+                                    onchange="cambiarRangoOEstadoViajes()"
                                 />
                             </div>
                             <div>
@@ -7352,7 +7626,7 @@
                                     type="date"
                                     id="viajes-fecha-hasta"
                                     class="viajes-control"
-                                    onchange="loadViajesFromDb()"
+                                    onchange="cambiarRangoOEstadoViajes()"
                                 />
                             </div>
                             <div>
@@ -7378,7 +7652,7 @@
                                 <select
                                     id="viajes-filtro-estado"
                                     class="viajes-control"
-                                    onchange="loadViajesFromDb()"
+                                    onchange="cambiarRangoOEstadoViajes()"
                                 >
                                     <option value="">Todos</option>
                                     <option value="planificado">
@@ -7406,7 +7680,7 @@
                                     id="viajes-busqueda-compacta"
                                     class="viajes-control"
                                     placeholder="Folio, unidad, ruta, origen, carga o destino"
-                                    oninput="renderViajes()"
+                                    oninput="onBusquedaViajesInput()"
                                 />
                             </div>
                             <div class="flex flex-wrap gap-2">
@@ -7415,7 +7689,7 @@
                                         type="checkbox"
                                         id="viajes-chip-retraso"
                                         class="accent-red-600"
-                                        onchange="renderViajes()"
+                                        onchange="aplicarFiltrosViajes()"
                                     />
                                     Solo con retraso
                                 </label>
@@ -7424,7 +7698,7 @@
                                         type="checkbox"
                                         id="viajes-chip-activos"
                                         class="accent-blue-700"
-                                        onchange="renderViajes()"
+                                        onchange="aplicarFiltrosViajes()"
                                     />
                                     Solo activos
                                 </label>
@@ -7435,7 +7709,7 @@
                                         type="checkbox"
                                         id="viajes-chip-incidencias"
                                         class="accent-amber-600"
-                                        onchange="renderViajes()"
+                                        onchange="aplicarFiltrosViajes()"
                                     />
                                     Viajes con incidencia
                                 </label>
@@ -7463,7 +7737,7 @@
                             <label for="viajes-ordenar">Ordenar</label>
                             <select
                                 id="viajes-ordenar"
-                                onchange="renderViajes()"
+                                onchange="aplicarFiltrosViajes()"
                             >
                                 <optgroup label="Salidas">
                                     <option value="salida_asc" selected>
@@ -7550,6 +7824,11 @@
                             </div>
                         </div>
                     </div>
+                    <nav
+                        id="viajes-paginacion"
+                        class="viajes-pagination hidden"
+                        aria-label="Paginación de viajes"
+                    ></nav>
 
                     <aside
                         id="viajes-detail-panel"
@@ -7904,6 +8183,61 @@
                         class="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700"
                     >
                         Revisar solicitudes
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div
+            id="planificaciones-alert-modal"
+            class="hidden modal fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="planificaciones-alert-title"
+            aria-describedby="planificaciones-alert-message"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-xl bg-white">
+                <div class="border-b border-indigo-200 bg-indigo-50 px-6 py-5">
+                    <div class="flex items-center gap-3">
+                        <i
+                            data-lucide="calendar-plus"
+                            class="app-icon h-6 w-6 text-indigo-700"
+                            aria-hidden="true"
+                        ></i>
+                        <div>
+                            <h3
+                                id="planificaciones-alert-title"
+                                class="text-xl font-bold text-gray-900"
+                            >
+                                Nueva planificación registrada
+                            </h3>
+                            <p
+                                id="planificaciones-alert-message"
+                                class="mt-1 text-sm text-indigo-900"
+                            ></p>
+                        </div>
+                    </div>
+                </div>
+                <ul
+                    id="planificaciones-alert-lista"
+                    class="notif-popup-list"
+                ></ul>
+                <div
+                    class="flex flex-col gap-2 border-t border-gray-100 px-6 py-4 sm:flex-row sm:justify-end"
+                >
+                    <button
+                        type="button"
+                        onclick="closeModal('planificaciones-alert-modal')"
+                        class="rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                        Recordarme después
+                    </button>
+                    <button
+                        type="button"
+                        onclick="marcarLeidasPopupPlanificaciones()"
+                        class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
+                    >
+                        Marcar como leídas
                     </button>
                 </div>
             </div>
@@ -8856,6 +9190,7 @@
             configureReaderViajesAutoRefresh();
             if (isAdminRole()) {
                 setTimeout(inicializarSolicitudesEdicionAdmin, 0);
+                setTimeout(inicializarNotificacionesPlanificacion, 0);
             }
         }
 
@@ -8889,6 +9224,16 @@
 
             filteredDespachosData = [];
             allViajesData = [];
+            viajesRangoData = [];
+            viajesRangoClave = "";
+            viajesRangoStale = true;
+            viajesRangoRequestId += 1;
+            viajesCache = new Map();
+            viajesPaginaActual = 1;
+            viajesTotalServidor = 0;
+            viajesResumenServidor = null;
+            viajesFacetasUnidades = [];
+            detenerNotificacionesPlanificacion();
             solicitudKpis += 1;
             viajesKpis = [];
             mensajeKpis = "";
@@ -8919,7 +9264,24 @@
         let solicitudKpis = 0;
         let mensajeKpis = "";
 
+        // Listado de viajes: admin pagina en el servidor (allViajesData = página
+        // actual); lector carga todo su rango. viajesRangoData es el rango
+        // completo que usan Validaciones GPS e Informe, cargado bajo demanda.
         let allViajesData = [];
+        let viajesRangoData = [];
+        let viajesRangoClave = "";
+        let viajesRangoStale = true;
+        let viajesRangoRequestId = 0;
+        // Un solo objeto por viaje_id compartido por página y rango, para que
+        // una edición se vea en todas las vistas.
+        let viajesCache = new Map();
+        const VIAJES_TAMANOS_PAGINA = [25, 50, 100, 200];
+        let viajesPaginaActual = 1;
+        let viajesPorPagina = 50;
+        let viajesTotalServidor = 0;
+        let viajesResumenServidor = null;
+        let viajesFacetasUnidades = [];
+        let viajesBusquedaTimer = null;
         let activeClienteId = "";
         let viajeDetalleActivoId = null;
         let viajeDetalleLastFocus = null;
@@ -10273,8 +10635,14 @@
             resetEmergencyContactsCache();
             syncClienteScopedControls();
             if (getActiveTabIndex() === 2) cargarKPIs();
+            viajesPaginaActual = 1;
+            viajesRangoStale = true;
+            if ([1, 3].includes(getActiveTabIndex())) cargarViajesRango();
 
-            if (Array.isArray(allViajesData) && allViajesData.length > 0) {
+            if (
+                getActiveTabIndex() === 0 ||
+                (Array.isArray(allViajesData) && allViajesData.length > 0)
+            ) {
                 loadViajesFromDb();
                 return;
             }
@@ -10337,12 +10705,23 @@
             return `<i data-lucide="${escapeHtml(iconName)}" class="${safeClass}"${labelAttr}></i>`;
         }
 
+        // Lucide deja data-lucide en el <svg> que genera. Si se queda, cada
+        // createIcons() reemplaza TODOS los íconos de la página y el observador
+        // de abajo lo toma como íconos nuevos: ciclo infinito (cientos de
+        // renders por segundo, app lenta y clics perdidos sobre íconos que se
+        // reemplazan mientras se hace clic). Por eso solo se dibujan los
+        // pendientes y al <svg> resultante se le quita la marca.
         function renderAppIcons(root = document) {
             if (!window.lucide || !root) return;
+            if (!document.querySelector("[data-lucide]:not(svg)")) return;
             window.lucide.createIcons({
                 attrs: {
                     "stroke-width": 2.1,
                 },
+            });
+            document.querySelectorAll("svg[data-lucide]").forEach((svg) => {
+                svg.dataset.icon = svg.getAttribute("data-lucide");
+                svg.removeAttribute("data-lucide");
             });
         }
 
@@ -10363,8 +10742,10 @@
                         Array.from(mutation.addedNodes || []).some(
                             (node) =>
                                 node.nodeType === 1 &&
-                                (node.matches?.("[data-lucide]") ||
-                                    node.querySelector?.("[data-lucide]")),
+                                (node.matches?.("[data-lucide]:not(svg)") ||
+                                    node.querySelector?.(
+                                        "[data-lucide]:not(svg)",
+                                    )),
                         ),
                     )
                 ) {
@@ -11206,18 +11587,16 @@
                 }
             }
             if (index === 0) loadViajesFromDb();
-            if (index === 1) renderValidacionesGPS();
+            if (index === 1) {
+                renderValidacionesGPS();
+                cargarViajesRango();
+            }
             if (index === 2) cargarKPIs();
             if (index === 3) {
-                if (
-                    filteredDespachosData.length === 0 &&
-                    allViajesData.length === 0
-                ) {
-                    loadViajesFromDb();
-                } else {
-                    renderInforme();
-                    renderIncidenciasExecutiveReport();
-                }
+                renderInforme();
+                renderIncidenciasExecutiveReport();
+                // Recalcula con el rango completo (consulta solo si cambió algo).
+                cargarViajesRango();
             }
             if (index === 4) cargarInformesGuardados();
             if (index === 5) cargarPapelera();
@@ -14052,16 +14431,18 @@
             json,
             fallback = {},
         ) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             const idViaje = parseInt(viajeId, 10);
             const idTramo = parseInt(tramoId, 10);
             if (!idViaje || !idTramo) return;
 
-            const idxViaje = allViajesData.findIndex(
+            const idxViaje = viajesRef.findIndex(
                 (v) => parseInt(v.viaje_id || v.id, 10) === idViaje,
             );
-            if (idxViaje === -1 || !allViajesData[idxViaje].tramos) return;
+            if (idxViaje === -1 || !viajesRef[idxViaje].tramos) return;
 
-            const tramos = allViajesData[idxViaje].tramos;
+            const tramos = viajesRef[idxViaje].tramos;
             const idxTramo = tramos.findIndex(
                 (t) => parseInt(t.id, 10) === idTramo,
             );
@@ -14110,21 +14491,21 @@
                 }
             }
 
-            allViajesData[idxViaje].tramos_completados = tramos.filter(
+            viajesRef[idxViaje].tramos_completados = tramos.filter(
                 (t) => t.estado === "completado",
             ).length;
 
             if (json?.viaje_estado) {
-                allViajesData[idxViaje].estado = json.viaje_estado;
+                viajesRef[idxViaje].estado = json.viaje_estado;
             } else if (
                 tramos.length > 0 &&
                 tramos.every((t) => t.estado === "completado")
             ) {
-                allViajesData[idxViaje].estado = "completado";
+                viajesRef[idxViaje].estado = "completado";
             } else if (tramos.some((t) => t.estado === "en_curso")) {
-                allViajesData[idxViaje].estado = "en_curso";
-            } else if (allViajesData[idxViaje].estado !== "cancelado") {
-                allViajesData[idxViaje].estado = "planificado";
+                viajesRef[idxViaje].estado = "en_curso";
+            } else if (viajesRef[idxViaje].estado !== "cancelado") {
+                viajesRef[idxViaje].estado = "planificado";
             }
 
             const estadoActual = String(
@@ -14527,6 +14908,38 @@
             };
         }
 
+        // obtener_viajes.php pagina (máx. 500 por página). Recorre todas las
+        // páginas para que el listado con varios clientes no se corte.
+        // Devuelve null si la solicitud quedó obsoleta (esVigente() === false).
+        async function fetchTodosLosViajes(params, esVigente = () => true) {
+            const query = new URLSearchParams(params);
+            query.set("limit", "500");
+            const porId = new Map();
+            let offset = 0;
+            let total = 0;
+            do {
+                query.set("offset", String(offset));
+                const res = await authFetch(
+                    phpApiPath(`despachos/obtener_viajes.php?${query}`),
+                    {
+                        cache: "no-store",
+                        headers: getAuthHeaders({ Accept: "application/json" }),
+                    },
+                );
+                const pagina = await res.json();
+                if (!esVigente()) return null;
+                if (!res.ok || !pagina.success) {
+                    throw new Error(pagina.message || "Error cargando viajes");
+                }
+                const data = pagina.data || [];
+                total = Number(pagina.total) || 0;
+                data.forEach((viaje) => porId.set(viaje.viaje_id, viaje));
+                offset += data.length;
+                if (data.length === 0) break;
+            } while (offset < total);
+            return Array.from(porId.values());
+        }
+
         async function cargarKPIs() {
             if (!userRole || !bitacoraAuthToken) return;
 
@@ -14546,26 +14959,13 @@
                 cliente_ids: clienteIds.join(","),
                 fecha_desde: desde,
                 fecha_hasta: hasta,
-                limit: "200",
             });
-            const viajes = [];
             try {
-                let total;
-                do {
-                    params.set("offset", String(viajes.length));
-                    const res = await authFetch(
-                        phpApiPath("despachos/obtener_viajes.php?" + params.toString()),
-                        { cache: "no-store", headers: getAuthHeaders() },
-                    );
-                    const pagina = await res.json();
-                    if (solicitud !== solicitudKpis) return;
-                    if (!res.ok || !pagina.success) {
-                        throw new Error(pagina.message || "Error cargando KPIs");
-                    }
-                    total = pagina.total;
-                    if (pagina.data.length === 0) break;
-                    viajes.push(...pagina.data);
-                } while (viajes.length < total);
+                const viajes = await fetchTodosLosViajes(
+                    params,
+                    () => solicitud === solicitudKpis,
+                );
+                if (viajes === null) return;
 
                 viajesKpis = viajes;
                 mensajeKpis = "";
@@ -14817,7 +15217,7 @@
             const to = dateWindow.to || "";
 
             // Aplanar viajes → tramos, filtrando por fecha de inicio del tramo/viaje
-            let tramos = allViajesData.flatMap((v) =>
+            let tramos = viajesRangoData.flatMap((v) =>
                 (v.tramos || []).map((t) => ({ v, t })),
             );
             if (from || to) {
@@ -16172,6 +16572,510 @@
             );
         }
 
+        // ── Notificaciones: planificaciones registradas por clientes ─────────
+        // El servidor detecta los viajes que los clientes cargan en el
+        // Planificador y los agrupa por cliente + usuario + día. Aquí se
+        // consultan cada minuto (solo admins), se muestra la campana y se avisa
+        // con un toast (y aviso de escritorio si la pestaña está en segundo plano).
+        const NOTIF_PLANIFICACION_POLL_MS = 60000;
+        let notifPlanificacionTimer = null;
+        let notifPlanificacionItems = [];
+        // id -> viajes_nuevos de la consulta anterior. null = primera consulta
+        // de la sesión: se muestra el contador pero no se lanzan avisos.
+        let notifPlanificacionVistos = null;
+        let notifPlanificacionCargando = false;
+        let notifPlanificacionUltimaConsulta = 0;
+        // Notificaciones que muestra el popup abierto.
+        let notifPopupIds = new Set();
+        // true = resumen de pendientes al entrar; false = acaban de llegar.
+        let notifPopupInicial = false;
+        let notifPopupReintento = null;
+
+        async function _notifPlanificacionRequest(body = null) {
+            const res = await authFetch(
+                phpApiPath("notificaciones/planificaciones.php"),
+                {
+                    method: body ? "POST" : "GET",
+                    cache: "no-store",
+                    headers: getAuthHeaders({
+                        Accept: "application/json",
+                        ...(body ? { "Content-Type": "application/json" } : {}),
+                    }),
+                    body: body ? JSON.stringify(body) : undefined,
+                },
+            );
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || `Error HTTP ${res.status}`);
+            }
+            return json;
+        }
+
+        function inicializarNotificacionesPlanificacion() {
+            if (!isAdminRole()) return;
+            document
+                .getElementById("notif-planificacion-wrap")
+                ?.classList.remove("hidden");
+            consultarNotificacionesPlanificacion();
+            clearInterval(notifPlanificacionTimer);
+            notifPlanificacionTimer = setInterval(
+                consultarNotificacionesPlanificacion,
+                NOTIF_PLANIFICACION_POLL_MS,
+            );
+        }
+
+        function detenerNotificacionesPlanificacion() {
+            clearInterval(notifPlanificacionTimer);
+            notifPlanificacionTimer = null;
+            notifPlanificacionItems = [];
+            notifPlanificacionVistos = null;
+            cerrarPanelNotificaciones();
+            document
+                .getElementById("notif-planificacion-wrap")
+                ?.classList.add("hidden");
+            clearTimeout(notifPopupReintento);
+            notifPopupIds = new Set();
+            closeModal("planificaciones-alert-modal");
+            _renderBadgeNotificaciones(0);
+        }
+
+        async function consultarNotificacionesPlanificacion() {
+            if (
+                !isAdminRole() ||
+                !bitacoraAuthToken ||
+                notifPlanificacionCargando
+            ) {
+                return;
+            }
+            notifPlanificacionCargando = true;
+            try {
+                const json = await _notifPlanificacionRequest();
+                notifPlanificacionUltimaConsulta = Date.now();
+                _aplicarNotificacionesPlanificacion(json, { avisar: true });
+            } catch (error) {
+                console.error("No se pudieron consultar las notificaciones:", error);
+            } finally {
+                notifPlanificacionCargando = false;
+            }
+        }
+
+        function _aplicarNotificacionesPlanificacion(json, { avisar = false } = {}) {
+            const items = Array.isArray(json?.data) ? json.data : [];
+            const primeraConsulta = notifPlanificacionVistos === null;
+            const nuevas = primeraConsulta
+                ? []
+                : items
+                      .map((n) => ({
+                          n,
+                          nuevos:
+                              n.viajes_nuevos -
+                              (notifPlanificacionVistos.get(n.id) ?? 0),
+                      }))
+                      .filter(({ nuevos }) => nuevos > 0);
+
+            notifPlanificacionVistos = new Map(
+                items.map((n) => [n.id, n.viajes_nuevos]),
+            );
+            notifPlanificacionItems = items;
+            _renderBadgeNotificaciones(Number(json?.no_leidas) || 0);
+            _renderListaNotificaciones();
+            // Si el popup está abierto, refleja lo leído en otra pestaña/panel.
+            _renderPopupPlanificaciones();
+
+            if (!avisar) return;
+            if (primeraConsulta) {
+                // Al entrar: resumen de lo pendiente (igual que Solicitudes).
+                const pendientes = items.filter((n) => n.viajes_nuevos > 0);
+                if (pendientes.length) {
+                    _mostrarPopupPlanificaciones(
+                        pendientes.map((n) => n.id),
+                        { inicial: true },
+                    );
+                }
+                return;
+            }
+            if (!nuevas.length) return;
+            _mostrarPopupPlanificaciones(nuevas.map(({ n }) => n.id));
+            _avisarEscritorioPlanificaciones(nuevas);
+        }
+
+        function _renderBadgeNotificaciones(total) {
+            const badge = document.getElementById("notif-planificacion-count");
+            const button = document.getElementById("notif-planificacion-button");
+            if (badge) {
+                badge.textContent = total > 99 ? "99+" : String(total);
+                badge.classList.toggle("hidden", total === 0);
+            }
+            button?.setAttribute(
+                "aria-label",
+                total > 0
+                    ? `Planificaciones registradas por clientes: ${total} sin leer`
+                    : "Planificaciones registradas por clientes",
+            );
+            const marcarTodas = document.getElementById("notif-marcar-todas");
+            if (marcarTodas) marcarTodas.disabled = total === 0;
+        }
+
+        function _tiempoRelativoNotificacion(fecha) {
+            const d = dayjs(fecha);
+            if (!d.isValid()) return "";
+            const min = Math.round((Date.now() - d.valueOf()) / 60000);
+            if (min < 1) return "hace un momento";
+            if (min < 60) return `hace ${min} min`;
+            if (min < 24 * 60) return `hace ${Math.round(min / 60)} h`;
+            if (d.isSame(dayjs().subtract(1, "day"), "day")) {
+                return `ayer ${d.format("HH:mm")}`;
+            }
+            return d.format("DD/MM/YYYY HH:mm");
+        }
+
+        function _rangoViajesNotificacion(n) {
+            const fmt = (v) => (v ? dayjs(v).format("DD/MM") : "");
+            const desde = fmt(n.fecha_viaje_desde);
+            const hasta = fmt(n.fecha_viaje_hasta);
+            if (!desde) return "";
+            return desde === hasta
+                ? `viajes del ${desde}`
+                : `viajes del ${desde} al ${hasta}`;
+        }
+
+        function _renderListaNotificaciones() {
+            const lista = document.getElementById("notif-planificacion-lista");
+            if (lista) {
+                lista.innerHTML = notifPlanificacionItems.length
+                    ? notifPlanificacionItems
+                          .map((n) => {
+                              const noLeida = n.viajes_nuevos > 0;
+                              const plural = n.total_viajes !== 1 ? "s" : "";
+                              const chip =
+                                  noLeida && n.viajes_nuevos < n.total_viajes
+                                      ? `<span class="notif-chip">${n.viajes_nuevos} nuevo${n.viajes_nuevos !== 1 ? "s" : ""}</span>`
+                                      : "";
+                              const meta = [
+                                  n.creador ? `Por ${escapeHtml(n.creador)}` : "",
+                                  _tiempoRelativoNotificacion(n.registrado_at),
+                                  _rangoViajesNotificacion(n),
+                              ]
+                                  .filter(Boolean)
+                                  .join(" · ");
+                              return `<li>
+                                <button type="button" class="notif-item ${noLeida ? "is-unread" : ""}" onclick="abrirNotificacionPlanificacion(${Number(n.id)})">
+                                    <span class="notif-dot" aria-hidden="true"></span>
+                                    <span class="min-w-0">
+                                        <span class="notif-item-text block">
+                                            ${noLeida ? '<span class="sr-only">Sin leer: </span>' : ""}
+                                            <strong>${escapeHtml(n.cliente)}</strong> registró ${n.total_viajes} viaje${plural}${chip}
+                                        </span>
+                                        <span class="notif-item-meta block">${meta}</span>
+                                    </span>
+                                </button>
+                            </li>`;
+                          })
+                          .join("")
+                    : `<li class="notif-empty">Sin planificaciones registradas en los últimos 14 días.</li>`;
+            }
+            _renderPieNotificaciones();
+        }
+
+        function _renderPieNotificaciones() {
+            const pie = document.getElementById("notif-planificacion-footer");
+            if (!pie) return;
+            if (!("Notification" in window)) {
+                pie.innerHTML = "";
+                return;
+            }
+            if (Notification.permission === "default") {
+                pie.innerHTML = `<button type="button" class="notif-link" onclick="activarAvisosEscritorio()">Activar avisos de escritorio</button> para enterarte aunque la pestaña esté en segundo plano.`;
+            } else if (Notification.permission === "denied") {
+                pie.textContent =
+                    "Los avisos de escritorio están bloqueados en este navegador.";
+            } else {
+                pie.textContent = "Avisos de escritorio activos.";
+            }
+        }
+
+        async function activarAvisosEscritorio() {
+            if (!("Notification" in window)) return;
+            try {
+                await Notification.requestPermission();
+            } catch (_) {}
+            _renderPieNotificaciones();
+        }
+
+        function _avisarEscritorioPlanificaciones(nuevas) {
+            if (
+                document.visibilityState !== "hidden" ||
+                !("Notification" in window) ||
+                Notification.permission !== "granted"
+            ) {
+                return;
+            }
+            const avisos =
+                nuevas.length > 3
+                    ? [
+                          {
+                              id: null,
+                              titulo: "Planificaciones nuevas",
+                              cuerpo: `${nuevas.length} clientes registraron viajes en el Planificador.`,
+                          },
+                      ]
+                    : nuevas.map(({ n, nuevos }) => ({
+                          id: n.id,
+                          titulo: "Nueva planificación registrada",
+                          cuerpo: [
+                              `${n.cliente} registró ${nuevos} viaje${nuevos !== 1 ? "s" : ""} nuevo${nuevos !== 1 ? "s" : ""}`,
+                              [n.creador ? `Por ${n.creador}` : "", _rangoViajesNotificacion(n)]
+                                  .filter(Boolean)
+                                  .join(" · "),
+                          ]
+                              .filter(Boolean)
+                              .join("\n"),
+                      }));
+            avisos.forEach(({ id, titulo, cuerpo }) => {
+                try {
+                    const aviso = new Notification(titulo, {
+                        body: cuerpo,
+                        tag: id ? `planificacion-${id}` : "planificaciones",
+                    });
+                    aviso.onclick = () => {
+                        window.focus();
+                        aviso.close();
+                    };
+                } catch (_) {}
+            });
+        }
+
+        // ── Popup de planificaciones ──
+        // Lista los lotes que llegaron (o los pendientes al entrar). Si llegan
+        // más con el popup abierto, se agregan a la misma lista.
+        function _mostrarPopupPlanificaciones(ids, { inicial = false } = {}) {
+            const modal = document.getElementById("planificaciones-alert-modal");
+            if (!modal) return;
+            const abierto = !modal.classList.contains("hidden");
+            if (!abierto) notifPopupIds = new Set();
+            notifPopupInicial = abierto ? notifPopupInicial && inicial : inicial;
+            ids.forEach((id) => notifPopupIds.add(Number(id)));
+            _renderPopupPlanificaciones();
+            if (!abierto) _abrirPopupPlanificacionesCuandoLibre();
+        }
+
+        // No se encima a otro modal (login, Solicitudes, edición...): espera
+        // a que se cierre.
+        function _abrirPopupPlanificacionesCuandoLibre() {
+            clearTimeout(notifPopupReintento);
+            if (!notifPopupIds.size || !isAdminRole()) return;
+            if (
+                activeModalId &&
+                activeModalId !== "planificaciones-alert-modal"
+            ) {
+                notifPopupReintento = setTimeout(
+                    _abrirPopupPlanificacionesCuandoLibre,
+                    1500,
+                );
+                return;
+            }
+            openModal("planificaciones-alert-modal");
+        }
+
+        function _renderPopupPlanificaciones() {
+            const modal = document.getElementById("planificaciones-alert-modal");
+            const lista = document.getElementById("planificaciones-alert-lista");
+            if (!modal || !lista || !notifPopupIds.size) return;
+            const items = notifPlanificacionItems.filter(
+                (n) => notifPopupIds.has(Number(n.id)) && n.viajes_nuevos > 0,
+            );
+            if (!items.length) {
+                // Todo lo del popup ya se leyó (panel u otra pestaña).
+                notifPopupIds = new Set();
+                if (!modal.classList.contains("hidden")) {
+                    closeModal("planificaciones-alert-modal");
+                }
+                return;
+            }
+
+            const titulo = document.getElementById("planificaciones-alert-title");
+            const mensaje = document.getElementById(
+                "planificaciones-alert-message",
+            );
+            if (titulo) {
+                titulo.textContent =
+                    items.length === 1
+                        ? "Nueva planificación registrada"
+                        : `${items.length} planificaciones nuevas`;
+            }
+            if (mensaje) {
+                mensaje.textContent = notifPopupInicial
+                    ? "Tienes planificaciones de clientes sin revisar."
+                    : items.length === 1
+                      ? "Un cliente acaba de registrar viajes en el Planificador."
+                      : "Clientes acaban de registrar viajes en el Planificador.";
+            }
+
+            const MAX = 5;
+            lista.innerHTML =
+                items
+                    .slice(0, MAX)
+                    .map((n) => {
+                        const nuevos = n.viajes_nuevos;
+                        const meta = [
+                            n.creador ? `Por ${escapeHtml(n.creador)}` : "",
+                            _tiempoRelativoNotificacion(n.registrado_at),
+                            _rangoViajesNotificacion(n),
+                        ]
+                            .filter(Boolean)
+                            .join(" · ");
+                        return `<li class="notif-popup-item">
+                            <div class="min-w-0">
+                                <div class="notif-item-text"><strong>${escapeHtml(n.cliente)}</strong> registró ${nuevos} viaje${nuevos !== 1 ? "s" : ""} nuevo${nuevos !== 1 ? "s" : ""}</div>
+                                <div class="notif-item-meta">${meta}</div>
+                            </div>
+                            <button type="button" class="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50" onclick="verViajesDesdePopupPlanificacion(${Number(n.id)})">Ver viajes</button>
+                        </li>`;
+                    })
+                    .join("") +
+                (items.length > MAX
+                    ? `<li class="notif-popup-more">Y ${items.length - MAX} más en la campana de planificaciones.</li>`
+                    : "");
+        }
+
+        function verViajesDesdePopupPlanificacion(id) {
+            closeModal("planificaciones-alert-modal");
+            abrirNotificacionPlanificacion(id);
+        }
+
+        async function marcarLeidasPopupPlanificaciones() {
+            const ids = [...notifPopupIds];
+            closeModal("planificaciones-alert-modal");
+            notifPopupIds = new Set();
+            if (!ids.length) return;
+            try {
+                const json = await _notifPlanificacionRequest({
+                    accion: "marcar_leidas",
+                    ids,
+                });
+                _aplicarNotificacionesPlanificacion(json);
+            } catch (error) {
+                console.error("No se pudieron marcar las notificaciones:", error);
+            }
+        }
+
+        function toggleNotificacionesPlanificacion() {
+            const panel = document.getElementById("notif-planificacion-panel");
+            if (panel?.classList.contains("hidden")) abrirPanelNotificaciones();
+            else cerrarPanelNotificaciones();
+        }
+
+        function abrirPanelNotificaciones() {
+            const panel = document.getElementById("notif-planificacion-panel");
+            if (!panel) return;
+            panel.classList.remove("hidden");
+            document
+                .getElementById("notif-planificacion-button")
+                ?.setAttribute("aria-expanded", "true");
+            _renderListaNotificaciones();
+            panel.querySelector(".notif-item, .notif-link")?.focus();
+            consultarNotificacionesPlanificacion();
+        }
+
+        function cerrarPanelNotificaciones({ devolverFoco = false } = {}) {
+            const panel = document.getElementById("notif-planificacion-panel");
+            if (!panel || panel.classList.contains("hidden")) return;
+            panel.classList.add("hidden");
+            const button = document.getElementById("notif-planificacion-button");
+            button?.setAttribute("aria-expanded", "false");
+            if (devolverFoco) button?.focus();
+        }
+
+        async function marcarTodasNotificacionesPlanificacion() {
+            try {
+                const json = await _notifPlanificacionRequest({
+                    accion: "marcar_todas",
+                });
+                _aplicarNotificacionesPlanificacion(json);
+            } catch (error) {
+                console.error("No se pudieron marcar las notificaciones:", error);
+            }
+        }
+
+        // Marca como leída y muestra esos viajes en el listado: cliente del
+        // lote y rango de fechas de sus viajes, sin otros filtros.
+        function abrirNotificacionPlanificacion(id) {
+            const n = notifPlanificacionItems.find(
+                (item) => Number(item.id) === Number(id),
+            );
+            cerrarPanelNotificaciones();
+            if (!n) return;
+
+            _notifPlanificacionRequest({ accion: "marcar_leida", id: n.id })
+                .then((json) => _aplicarNotificacionesPlanificacion(json))
+                .catch((error) =>
+                    console.error("No se pudo marcar la notificación:", error),
+                );
+
+            const selector = document.getElementById("cliente-header-selector");
+            if (selector) {
+                const existe = [...selector.options].some(
+                    (o) => o.value === String(n.cliente_id),
+                );
+                if (!existe) {
+                    selector.add(new Option(n.cliente, String(n.cliente_id)));
+                }
+                selector.value = String(n.cliente_id);
+            }
+            activeClienteId = String(n.cliente_id);
+            resetEmergencyContactsCache();
+            syncClienteScopedControls();
+
+            const desde = document.getElementById("viajes-fecha-desde");
+            const hasta = document.getElementById("viajes-fecha-hasta");
+            if (desde && n.fecha_viaje_desde) desde.value = n.fecha_viaje_desde;
+            if (hasta && n.fecha_viaje_hasta) hasta.value = n.fecha_viaje_hasta;
+            [
+                "viajes-filtro-unidad",
+                "viajes-filtro-estado",
+                "viajes-busqueda-compacta",
+            ].forEach((campo) => {
+                const el = document.getElementById(campo);
+                if (el) el.value = "";
+            });
+            [
+                "viajes-chip-retraso",
+                "viajes-chip-activos",
+                "viajes-chip-incidencias",
+            ].forEach((campo) => {
+                const el = document.getElementById(campo);
+                if (el) el.checked = false;
+            });
+
+            viajesPaginaActual = 1;
+            viajesRangoStale = true;
+            if (getActiveTabIndex() !== 0) changeTab(0);
+            else loadViajesFromDb();
+            document
+                .getElementById("tab-0")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        document.addEventListener("click", (event) => {
+            const wrap = document.getElementById("notif-planificacion-wrap");
+            if (wrap && !wrap.contains(event.target)) cerrarPanelNotificaciones();
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                cerrarPanelNotificaciones({ devolverFoco: true });
+            }
+        });
+        // Al volver a la pestaña, consulta de inmediato si pasó más de 20 s.
+        document.addEventListener("visibilitychange", () => {
+            if (
+                document.visibilityState === "visible" &&
+                notifPlanificacionTimer &&
+                Date.now() - notifPlanificacionUltimaConsulta > 20000
+            ) {
+                consultarNotificacionesPlanificacion();
+            }
+        });
+
         function actualizarControlesGrupoSolicitudesEdicion() {
             const pendientes =
                 solicitudesEdicionGrupo === "pendientes";
@@ -17409,7 +18313,7 @@
             const activeId = activeClienteId
                 ? parseInt(activeClienteId, 10)
                 : 0;
-            allViajesData.forEach((v) => {
+            viajesRangoData.forEach((v) => {
                 if (activeId && parseInt(v?.cliente_id, 10) !== activeId)
                     return;
                 if (!activeId && activeName && v.cliente !== activeName) return;
@@ -17697,6 +18601,181 @@
             refreshReaderViajesIfNeeded(true);
         });
 
+        function _esLectorViajes() {
+            return String(userRole || "").toLowerCase() === "lector";
+        }
+
+        // Admin pagina en el servidor. El lector conserva la carga completa:
+        // su volumen está acotado a sus clientes y su matriz/KPIs son por tramo.
+        function _viajesPaginadoServidor() {
+            return !!userRole && !_esLectorViajes();
+        }
+
+        function _viajesClienteIdsActivos() {
+            const activeId = activeClienteId
+                ? parseInt(activeClienteId, 10)
+                : 0;
+            return activeId ? [activeId] : getUserClienteIds();
+        }
+
+        // Integra viajes recién llegados al caché y devuelve los objetos
+        // canónicos (el mismo objeto si el viaje ya estaba cargado).
+        function _registrarViajesEnCache(lista) {
+            return (Array.isArray(lista) ? lista : []).map((viaje) => {
+                const clave = String(viaje.viaje_id);
+                const existente = viajesCache.get(clave);
+                if (existente) return Object.assign(existente, viaje);
+                viajesCache.set(clave, viaje);
+                return viaje;
+            });
+        }
+
+        // Suelta del caché los viajes que ya no están en página ni en rango.
+        function _podarViajesCache() {
+            const vivos = new Map();
+            [...allViajesData, ...viajesRangoData].forEach((viaje) =>
+                vivos.set(String(viaje.viaje_id), viaje),
+            );
+            viajesCache = vivos;
+        }
+
+        function _viajesBuscables() {
+            return Array.from(viajesCache.values());
+        }
+
+        function _viajesFiltrosServidor() {
+            const valor = (id) => document.getElementById(id)?.value || "";
+            const marcado = (id) => !!document.getElementById(id)?.checked;
+            return {
+                estado: valor("viajes-filtro-estado"),
+                unidad_id: valor("viajes-filtro-unidad"),
+                q: valor("viajes-busqueda-compacta").trim(),
+                orden: valor("viajes-ordenar") || "salida_asc",
+                con_retraso: marcado("viajes-chip-retraso"),
+                solo_activos: marcado("viajes-chip-activos"),
+                con_incidencias: marcado("viajes-chip-incidencias"),
+            };
+        }
+
+        function _viajesHayFiltrosActivos() {
+            const f = _viajesFiltrosServidor();
+            return !!(
+                f.estado ||
+                f.unidad_id ||
+                f.q ||
+                f.con_retraso ||
+                f.solo_activos ||
+                f.con_incidencias
+            );
+        }
+
+        function _leerTamanoPaginaViajes() {
+            try {
+                const guardado = parseInt(
+                    localStorage.getItem("bitacoraViajesPorPagina"),
+                    10,
+                );
+                if (VIAJES_TAMANOS_PAGINA.includes(guardado)) {
+                    viajesPorPagina = guardado;
+                }
+            } catch (_) {}
+        }
+        _leerTamanoPaginaViajes();
+
+        // Cualquier filtro del listado: admin vuelve a la página 1 y consulta
+        // al servidor; lector filtra en memoria como siempre.
+        function aplicarFiltrosViajes() {
+            if (_viajesPaginadoServidor()) {
+                viajesPaginaActual = 1;
+                loadViajesFromDb({ conservarRango: true });
+                return;
+            }
+            renderViajes();
+        }
+
+        // Filtros que también cambian lo que carga el lector (fechas, estado).
+        function cambiarRangoOEstadoViajes() {
+            viajesPaginaActual = 1;
+            viajesRangoStale = true;
+            loadViajesFromDb();
+        }
+
+        function onBusquedaViajesInput() {
+            if (!_viajesPaginadoServidor()) {
+                renderViajes();
+                return;
+            }
+            clearTimeout(viajesBusquedaTimer);
+            viajesBusquedaTimer = setTimeout(aplicarFiltrosViajes, 350);
+        }
+
+        function irPaginaViajes(pagina) {
+            const totalPaginas = Math.max(
+                1,
+                Math.ceil(viajesTotalServidor / viajesPorPagina),
+            );
+            const destino = Math.min(
+                Math.max(parseInt(pagina, 10) || 1, 1),
+                totalPaginas,
+            );
+            if (destino === viajesPaginaActual) return;
+            viajesPaginaActual = destino;
+            loadViajesFromDb({ conservarRango: true }).then(() => {
+                document
+                    .getElementById("viajes-list-toolbar")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+        }
+
+        function cambiarTamanoPaginaViajes(valor) {
+            const tamano = parseInt(valor, 10);
+            if (!VIAJES_TAMANOS_PAGINA.includes(tamano)) return;
+            // Conserva el primer viaje visible dentro de la nueva página.
+            const primerIndice = (viajesPaginaActual - 1) * viajesPorPagina;
+            viajesPorPagina = tamano;
+            viajesPaginaActual = Math.floor(primerIndice / tamano) + 1;
+            try {
+                localStorage.setItem("bitacoraViajesPorPagina", String(tamano));
+            } catch (_) {}
+            loadViajesFromDb({ conservarRango: true });
+        }
+
+        function _renderViajesPaginacion() {
+            const nav = document.getElementById("viajes-paginacion");
+            if (!nav) return;
+            const total = viajesTotalServidor;
+            if (!_viajesPaginadoServidor() || total === 0) {
+                nav.classList.add("hidden");
+                nav.innerHTML = "";
+                return;
+            }
+            const totalPaginas = Math.max(1, Math.ceil(total / viajesPorPagina));
+            const pagina = Math.min(viajesPaginaActual, totalPaginas);
+            const desde = (pagina - 1) * viajesPorPagina + 1;
+            const hasta = Math.min(pagina * viajesPorPagina, total);
+            const fmt = (n) => Number(n).toLocaleString("es-MX");
+            const boton = (destino, etiqueta, texto, deshabilitado) =>
+                `<button type="button" class="viajes-card-action viajes-pagination-btn" onclick="irPaginaViajes(${destino})" aria-label="${etiqueta}" ${deshabilitado ? "disabled" : ""}>${texto}</button>`;
+            nav.classList.remove("hidden");
+            nav.innerHTML = `
+                <div class="viajes-pagination-info">
+                    Mostrando <strong>${fmt(desde)}–${fmt(hasta)}</strong> de <strong>${fmt(total)}</strong> viajes
+                </div>
+                <div class="viajes-pagination-controls">
+                    ${boton(1, "Primera página", "«", pagina <= 1)}
+                    ${boton(pagina - 1, "Página anterior", "‹ Anterior", pagina <= 1)}
+                    <span class="viajes-pagination-page" aria-current="page">Página ${fmt(pagina)} de ${fmt(totalPaginas)}</span>
+                    ${boton(pagina + 1, "Página siguiente", "Siguiente ›", pagina >= totalPaginas)}
+                    ${boton(totalPaginas, "Última página", "»", pagina >= totalPaginas)}
+                    <label class="viajes-pagination-size">
+                        <span>Por página</span>
+                        <select onchange="cambiarTamanoPaginaViajes(this.value)" aria-label="Viajes por página">
+                            ${VIAJES_TAMANOS_PAGINA.map((n) => `<option value="${n}" ${n === viajesPorPagina ? "selected" : ""}>${n}</option>`).join("")}
+                        </select>
+                    </label>
+                </div>`;
+        }
+
         async function loadViajesFromDb(options = {}) {
             if (!userRole || !bitacoraAuthToken) return;
 
@@ -17706,7 +18785,7 @@
             viajesLoadInFlight = true;
 
             const viajesContainer = document.getElementById("viajes-container");
-            const esLector = String(userRole || "").toLowerCase() === "lector";
+            const esLector = _esLectorViajes();
             if (!silent && esLector && viajesContainer) {
                 viajesContainer.innerHTML = _renderLectorBoardLoading();
             } else if (!silent && viajesContainer) {
@@ -17717,10 +18796,7 @@
                 });
             }
 
-            const activeId = activeClienteId
-                ? parseInt(activeClienteId, 10)
-                : 0;
-            const clienteIds = activeId ? [activeId] : getUserClienteIds();
+            const clienteIds = _viajesClienteIdsActivos();
             if (!clienteIds.length) {
                 if (!silent && viajesContainer) {
                     viajesContainer.innerHTML = _renderViajesEmptyState({
@@ -17737,45 +18813,89 @@
             }
 
             const { desde: fechaDesde, hasta: fechaHasta } = getViajesFechaRango();
-            const filtroEstadoEl = document.getElementById(
-                "viajes-filtro-estado",
-            );
-
-            const estadoF = filtroEstadoEl?.value || "";
+            const filtros = _viajesFiltrosServidor();
+            const vigente = () => requestId === viajesLoadRequestId;
 
             const params = new URLSearchParams({
                 cliente_ids: clienteIds.join(","),
                 fecha_desde: fechaDesde,
                 fecha_hasta: fechaHasta,
                 con_tramos: "1",
-                limit: "200",
                 _: Date.now().toString(),
             });
-            if (estadoF) params.set("estado", estadoF);
+            if (filtros.estado) params.set("estado", filtros.estado);
 
             try {
-                const res = await authFetch(
-                    phpApiPath(`despachos/obtener_viajes.php?${params}`),
-                    {
-                        cache: "no-store",
-                        headers: getAuthHeaders({ Accept: "application/json" }),
-                    },
+                if (esLector) {
+                    const viajes = await fetchTodosLosViajes(params, vigente);
+                    if (viajes === null) return;
+                    allViajesData = _registrarViajesEnCache(viajes);
+                    viajesRangoData = allViajesData;
+                    viajesRangoClave = _viajesRangoClaveActual();
+                    viajesRangoStale = false;
+                    _podarViajesCache();
+                    viajesLastLoadedAt = Date.now();
+                    renderViajes();
+                    buildDespachosDesdeViajes(viajesRangoData);
+                    return;
+                }
+
+                params.set("orden", filtros.orden);
+                params.set("incluir_resumen", "1");
+                params.set("ahora", dayjs().format("YYYY-MM-DD HH:mm:ss"));
+                params.set("limit", String(viajesPorPagina));
+                if (filtros.unidad_id) params.set("unidad_id", filtros.unidad_id);
+                if (filtros.q) params.set("q", filtros.q);
+                if (filtros.con_retraso) params.set("con_retraso", "1");
+                if (filtros.solo_activos) params.set("solo_activos", "1");
+                if (filtros.con_incidencias) params.set("con_incidencias", "1");
+
+                const pedirPagina = async () => {
+                    params.set(
+                        "offset",
+                        String((viajesPaginaActual - 1) * viajesPorPagina),
+                    );
+                    const res = await authFetch(
+                        phpApiPath(`despachos/obtener_viajes.php?${params}`),
+                        {
+                            cache: "no-store",
+                            headers: getAuthHeaders({ Accept: "application/json" }),
+                        },
+                    );
+                    const json = await res.json();
+                    if (!res.ok || !json.success) {
+                        throw new Error(json.message || "Error cargando viajes");
+                    }
+                    return json;
+                };
+
+                let json = await pedirPagina();
+                if (!vigente()) return;
+                // La página pedida quedó fuera (otro usuario borró viajes o
+                // cambiaron los filtros): ir a la última que existe.
+                const totalPaginas = Math.max(
+                    1,
+                    Math.ceil((Number(json.total) || 0) / viajesPorPagina),
                 );
-                const json = await res.json();
-                if (!json.success)
-                    throw new Error(json.message || "Error cargando viajes");
-                if (requestId !== viajesLoadRequestId) return;
-                allViajesData = json.data || [];
+                if (viajesPaginaActual > totalPaginas) {
+                    viajesPaginaActual = totalPaginas;
+                    json = await pedirPagina();
+                    if (!vigente()) return;
+                }
+
+                allViajesData = _registrarViajesEnCache(json.data || []);
+                viajesTotalServidor = Number(json.total) || 0;
+                viajesResumenServidor = json.resumen || null;
+                viajesFacetasUnidades = json.facetas?.unidades || [];
+                // Paginar/filtrar no cambia los datos; recargar o editar sí:
+                // el rango de reportes se vuelve a pedir la próxima vez.
+                if (!options?.conservarRango) viajesRangoStale = true;
+                _podarViajesCache();
                 viajesLastLoadedAt = Date.now();
                 renderViajes();
-                buildDespachosDesdeViajes(allViajesData);
             } catch (e) {
                 console.error("No se pudieron cargar los viajes:", e);
-                if (
-                    !silent &&
-                    requestId === viajesLoadRequestId &&
-                    viajesContainer
-                ) {
+                if (!silent && vigente() && viajesContainer) {
                     viajesContainer.innerHTML = esLector
                         ? _renderLectorBoardError(e?.message)
                         : _renderViajesEmptyState({
@@ -17785,11 +18905,71 @@
                               tone: "warning",
                               actionHtml: `<button type="button" class="viajes-card-action" onclick="loadViajesFromDb()">Reintentar</button>`,
                           });
+                    _renderViajesPaginacion();
                 }
             } finally {
-                if (requestId === viajesLoadRequestId) {
+                if (vigente()) {
                     viajesLoadInFlight = false;
                 }
+            }
+        }
+
+        function _viajesRangoClaveActual() {
+            const { desde, hasta } = getViajesFechaRango();
+            return `${_viajesClienteIdsActivos().join(",")}|${desde}|${hasta}`;
+        }
+
+        // Rango completo (sin paginar) para Validaciones GPS e Informe. Solo
+        // consulta al servidor si cambió cliente/fechas o hubo cambios.
+        async function cargarViajesRango({ force = false } = {}) {
+            if (!userRole || !bitacoraAuthToken) return;
+            const renderReportes = () => {
+                buildDespachosDesdeViajes(viajesRangoData);
+                if (getActiveTabIndex() === 1) renderValidacionesGPS();
+            };
+            if (_esLectorViajes()) {
+                // El lector ya carga todo su rango en el listado.
+                if (force || viajesRangoStale || !viajesRangoData.length) {
+                    await loadViajesFromDb();
+                }
+                renderReportes();
+                return;
+            }
+
+            const clave = _viajesRangoClaveActual();
+            if (!force && !viajesRangoStale && clave === viajesRangoClave) {
+                renderReportes();
+                return;
+            }
+
+            const clienteIds = _viajesClienteIdsActivos();
+            const requestId = ++viajesRangoRequestId;
+            if (!clienteIds.length) {
+                viajesRangoData = [];
+                viajesRangoClave = clave;
+                viajesRangoStale = false;
+                renderReportes();
+                return;
+            }
+            const { desde, hasta } = getViajesFechaRango();
+            try {
+                const viajes = await fetchTodosLosViajes(
+                    new URLSearchParams({
+                        cliente_ids: clienteIds.join(","),
+                        fecha_desde: desde,
+                        fecha_hasta: hasta,
+                        con_tramos: "1",
+                    }),
+                    () => requestId === viajesRangoRequestId,
+                );
+                if (viajes === null) return;
+                viajesRangoData = _registrarViajesEnCache(viajes);
+                viajesRangoClave = clave;
+                viajesRangoStale = false;
+                _podarViajesCache();
+                renderReportes();
+            } catch (e) {
+                console.error("No se pudo cargar el rango de viajes:", e);
             }
         }
 
@@ -19689,18 +20869,10 @@
         function _renderViajesContextCounters(datos) {
             const target = document.getElementById("viajes-context-counters");
             if (!target) return;
-            const viajes = Array.isArray(datos) ? datos : [];
-            const viajesActivos = viajes.filter(_viajeEstaActivo);
-            const viajesEnCurso = viajes.filter((v) => v.estado === "en_curso");
-            const activos = viajesActivos.length;
-            const retrasados = viajesEnCurso.filter(_viajeTieneRetraso).length;
-            const incidencias = viajesActivos.filter(
-                _viajeTieneIncidencias,
-            ).length;
-            const gpsPendientes = viajesActivos.reduce(
-                (sum, viaje) => sum + (_resumenViaje(viaje).gpsPendientes || 0),
-                0,
-            );
+            const r = _resumenViajesListado(Array.isArray(datos) ? datos : []);
+            const activos = r.activos;
+            const retrasados = r.en_curso_con_retraso;
+            const incidencias = r.activos_con_incidencias;
             const items = [
                 {
                     label: "Viajes activos",
@@ -19782,11 +20954,17 @@
             if (activos) activos.checked = false;
             if (incidencias) incidencias.checked = false;
             if (unidad) unidad.value = "";
+            const estadoCambio = !!estado?.value;
             if (estado) estado.value = "";
-            renderViajes();
+            // El estado también cambia lo que carga el lector (tramos cancelados).
+            if (estadoCambio) cambiarRangoOEstadoViajes();
+            else aplicarFiltrosViajes();
         }
 
         function _getViajesFiltradosActuales(esLector = false) {
+            if (!esLector && _viajesPaginadoServidor()) {
+                return { datos: allViajesData, datosBaseFiltros: allViajesData };
+            }
             const filtroUnidad =
                 document.getElementById("viajes-filtro-unidad")?.value || "";
             const filtroEstado =
@@ -19960,16 +21138,28 @@
                       )
                     : datos.length;
                 const label = esLector ? "tramo" : "viaje";
-                counter.textContent = `${total} ${label}${total !== 1 ? "s" : ""}`;
+                const totalMostrado =
+                    !esLector && _viajesPaginadoServidor()
+                        ? viajesTotalServidor
+                        : total;
+                counter.textContent = `${totalMostrado.toLocaleString("es-MX")} ${label}${totalMostrado !== 1 ? "s" : ""}`;
             }
             if (listCount) {
-                listCount.textContent = `${datos.length} viaje${datos.length !== 1 ? "s" : ""} visible${datos.length !== 1 ? "s" : ""} tras filtros`;
+                const visibles =
+                    !esLector && _viajesPaginadoServidor()
+                        ? viajesTotalServidor
+                        : datos.length;
+                listCount.textContent = `${visibles.toLocaleString("es-MX")} viaje${visibles !== 1 ? "s" : ""} tras filtros`;
             }
+            _renderViajesPaginacion();
 
             if (datos.length === 0) {
-                const hayDatosBase = Array.isArray(datosBaseFiltros)
-                    ? datosBaseFiltros.length > 0
-                    : false;
+                const hayDatosBase =
+                    !esLector && _viajesPaginadoServidor()
+                        ? _viajesHayFiltrosActivos()
+                        : Array.isArray(datosBaseFiltros)
+                          ? datosBaseFiltros.length > 0
+                          : false;
                 container.innerHTML = esLector
                     ? `<div class="registro-board-state">
                            <strong class="block text-gray-800">No hay tramos para mostrar</strong>
@@ -19996,7 +21186,9 @@
                 return;
             }
 
-            datos = _ordenarViajes(datos, ordenViajes);
+            if (!_viajesPaginadoServidor()) {
+                datos = _ordenarViajes(datos, ordenViajes);
+            }
 
             container.innerHTML = _renderViajesAgrupados(datos);
             if (viajeDetalleActivoId && !options.skipPanelRefresh) {
@@ -21121,6 +22313,32 @@
             };
         }
 
+        // Resumen del listado. En modo paginado viene del servidor (todo el
+        // universo filtrado); si no, se calcula sobre los viajes en memoria con
+        // las mismas reglas.
+        function _resumenViajesListado(viajes) {
+            if (_viajesPaginadoServidor() && viajesResumenServidor) {
+                return viajesResumenServidor;
+            }
+            const activos = viajes.filter(_viajeEstaActivo);
+            const porEstado = (estado) =>
+                viajes.filter((v) => v.estado === estado);
+            return {
+                total: viajes.length,
+                planificados: porEstado("planificado").length,
+                en_curso: porEstado("en_curso").length,
+                completados: porEstado("completado").length,
+                cancelados: porEstado("cancelado").length,
+                activos: activos.length,
+                en_curso_con_retraso:
+                    porEstado("en_curso").filter(_viajeTieneRetraso).length,
+                completados_con_retraso:
+                    porEstado("completado").filter(_viajeTieneRetraso).length,
+                activos_con_incidencias: activos.filter(_viajeTieneIncidencias)
+                    .length,
+            };
+        }
+
         function _renderViajesKpis(datos) {
             const target = document.getElementById("viajes-kpis");
             if (!target) return;
@@ -21218,28 +22436,16 @@
                     .join("");
                 return;
             }
-            const total = viajes.length;
-            const viajesActivos = viajes.filter(_viajeEstaActivo);
-            const viajesEnCurso = viajes.filter((v) => v.estado === "en_curso");
-            const planificados = viajes.filter(
-                (v) => v.estado === "planificado",
-            ).length;
-            const enCurso = viajesEnCurso.length;
-            const enCursoConRetraso =
-                viajesEnCurso.filter(_viajeTieneRetraso).length;
+            const r = _resumenViajesListado(viajes);
+            const total = r.total;
+            const planificados = r.planificados;
+            const enCurso = r.en_curso;
+            const enCursoConRetraso = r.en_curso_con_retraso;
             const enCursoSinRetraso = Math.max(enCurso - enCursoConRetraso, 0);
-            const incidenciasActivas = viajesActivos.filter(
-                _viajeTieneIncidencias,
-            ).length;
-            const completados = viajes.filter(
-                (v) => v.estado === "completado",
-            ).length;
-            const cancelados = viajes.filter(
-                (v) => v.estado === "cancelado",
-            ).length;
-            const completadosConRetraso = viajes.filter(
-                (v) => v.estado === "completado" && _viajeTieneRetraso(v),
-            ).length;
+            const incidenciasActivas = r.activos_con_incidencias;
+            const completados = r.completados;
+            const cancelados = r.cancelados;
+            const completadosConRetraso = r.completados_con_retraso;
             const completadosSinRetraso = Math.max(
                 completados - completadosConRetraso,
                 0,
@@ -22475,8 +23681,10 @@
         }
 
         function abrirViajePanel(viajeId, options = {}) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (Date.now() < viajePanelSuppressOpenUntil) return;
-            const viaje = allViajesData.find(
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             const panel = document.getElementById("viajes-detail-panel");
@@ -22669,6 +23877,8 @@
         }
 
         async function guardarGpsTramo(viajeId, tramoId) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
 
             const gpsEstado = GPS_ITEMS.map((g) => {
@@ -22702,18 +23912,18 @@
                     throw new Error(json.error || "Error GPS");
 
                 // Actualizar estado local
-                const idxViaje = allViajesData.findIndex(
+                const idxViaje = viajesRef.findIndex(
                     (v) => v.viaje_id === viajeId,
                 );
                 if (idxViaje !== -1) {
-                    const idxTramo = allViajesData[idxViaje].tramos.findIndex(
+                    const idxTramo = viajesRef[idxViaje].tramos.findIndex(
                         (t) => t.id === tramoId,
                     );
                     if (idxTramo !== -1) {
                         const tramoGps = json.tramo || json;
-                        allViajesData[idxViaje].tramos[idxTramo].gps_estado =
+                        viajesRef[idxViaje].tramos[idxTramo].gps_estado =
                             tramoGps.gps_estado;
-                        allViajesData[idxViaje].tramos[idxTramo].gps_timestamp =
+                        viajesRef[idxViaje].tramos[idxTramo].gps_timestamp =
                             tramoGps.gps_timestamp;
                     }
                 }
@@ -22937,8 +24147,10 @@
         }
 
         async function guardarIncidencia(viajeId, tramoId, formId) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
-            const viaje = allViajesData.find(
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             const tramo = viaje?.tramos?.find(
@@ -23006,22 +24218,22 @@
                     throw new Error(json.error || "Error guardando");
 
                 // Actualizar estado local
-                const idxViaje = allViajesData.findIndex(
+                const idxViaje = viajesRef.findIndex(
                     (v) => v.viaje_id === viajeId,
                 );
                 if (idxViaje !== -1) {
-                    const idxTramo = allViajesData[idxViaje].tramos.findIndex(
+                    const idxTramo = viajesRef[idxViaje].tramos.findIndex(
                         (t) => t.id === tramoId,
                     );
                     if (idxTramo !== -1) {
                         if (
-                            !allViajesData[idxViaje].tramos[idxTramo]
+                            !viajesRef[idxViaje].tramos[idxTramo]
                                 .incidencias
                         )
-                            allViajesData[idxViaje].tramos[
+                            viajesRef[idxViaje].tramos[
                                 idxTramo
                             ].incidencias = [];
-                        allViajesData[idxViaje].tramos[
+                        viajesRef[idxViaje].tramos[
                             idxTramo
                         ].incidencias.push(json.incidencia);
                     }
@@ -23033,6 +24245,8 @@
         }
 
         async function eliminarIncidencia(viajeId, tramoId, incidenciaId) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
 
             if (!confirm("¿Eliminar esta incidencia?")) return;
@@ -23052,16 +24266,16 @@
                     throw new Error(json.error || "Error eliminando");
 
                 // Actualizar estado local
-                const idxViaje = allViajesData.findIndex(
+                const idxViaje = viajesRef.findIndex(
                     (v) => v.viaje_id === viajeId,
                 );
                 if (idxViaje !== -1) {
-                    const idxTramo = allViajesData[idxViaje].tramos.findIndex(
+                    const idxTramo = viajesRef[idxViaje].tramos.findIndex(
                         (t) => t.id === tramoId,
                     );
                     if (idxTramo !== -1) {
-                        allViajesData[idxViaje].tramos[idxTramo].incidencias =
-                            allViajesData[idxViaje].tramos[
+                        viajesRef[idxViaje].tramos[idxTramo].incidencias =
+                            viajesRef[idxViaje].tramos[
                                 idxTramo
                             ].incidencias.filter((i) => i.id !== incidenciaId);
                     }
@@ -23225,7 +24439,9 @@
         }
 
         function abrirTramoCompletadoModal(viajeId, tramoId) {
-            const viaje = allViajesData.find(
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             const tramo = viaje?.tramos?.find(
@@ -23252,7 +24468,9 @@
         }
 
         function _findViajeTramo(viajeId, tramoId) {
-            const viaje = allViajesData.find(
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             const tramo = viaje?.tramos?.find(
@@ -23375,7 +24593,9 @@
         }
 
         function abrirConfirmacionCompletarViajeModal(viajeId, btn = null) {
-            const viaje = allViajesData.find(
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             if (!viaje) return;
@@ -23541,11 +24761,13 @@
         }
 
         function abrirReabrirViajeModal(viajeId, event = null, opciones = {}) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             event?.preventDefault?.();
             event?.stopPropagation?.();
             if (!isAdminRole()) return denyReadOnlyViajes();
 
-            const viaje = allViajesData.find(
+            const viaje = viajesRef.find(
                 (v) => String(v.viaje_id) === String(viajeId),
             );
             if (!viaje) return;
@@ -23765,6 +24987,8 @@
         }
 
         async function confirmarReaperturaViaje(event) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             event?.preventDefault?.();
             const pending = viajeReaperturaPendiente;
             if (!pending?.viajeId || !isAdminRole()) return;
@@ -23834,7 +25058,7 @@
                     return;
                 }
 
-                const viaje = allViajesData.find(
+                const viaje = viajesRef.find(
                     (item) =>
                         String(item.viaje_id) === String(pending.viajeId),
                 );
@@ -24452,6 +25676,23 @@
 
             const valUnidad = selUnidad.value;
 
+            if (_viajesPaginadoServidor()) {
+                const variosClientes =
+                    new Set(viajesFacetasUnidades.map((u) => u.cliente)).size > 1;
+                selUnidad.innerHTML =
+                    '<option value="">Todas las unidades</option>' +
+                    viajesFacetasUnidades
+                        .map((u) => {
+                            const id = String(u.unidad_id);
+                            const label = variosClientes
+                                ? `${u.unidad} · ${u.cliente}`
+                                : u.unidad;
+                            return `<option value="${escapeHtml(id)}" ${id === valUnidad ? "selected" : ""}>${escapeHtml(label)} (${u.viajes})</option>`;
+                        })
+                        .join("");
+                return;
+            }
+
             const unidades = [
                 ...new Set(datos.map((v) => v.unidad).filter(Boolean)),
             ].sort();
@@ -24529,6 +25770,7 @@
                 scheduleAppIconRender();
             }
             try {
+                viajesRangoStale = true;
                 await loadViajesFromDb();
             } finally {
                 if (btn) {
@@ -24545,6 +25787,8 @@
             btn,
             options = {},
         ) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
 
             if (!viajeId || !nuevoEstado) return;
@@ -24571,35 +25815,35 @@
             }
 
             // Update optimista
-            const idxOpt = allViajesData.findIndex(
+            const idxOpt = viajesRef.findIndex(
                 (v) => v.viaje_id === viajeId,
             );
             const snapViajeOpt =
                 idxOpt !== -1
-                    ? JSON.parse(JSON.stringify(allViajesData[idxOpt]))
+                    ? JSON.parse(JSON.stringify(viajesRef[idxOpt]))
                     : null;
             if (idxOpt !== -1) {
-                allViajesData[idxOpt].estado = nuevoEstado;
+                viajesRef[idxOpt].estado = nuevoEstado;
                 if (
                     nuevoEstado === "completado" &&
-                    allViajesData[idxOpt].tramos
+                    viajesRef[idxOpt].tramos
                 ) {
-                    allViajesData[idxOpt].tramos = allViajesData[
+                    viajesRef[idxOpt].tramos = viajesRef[
                         idxOpt
                     ].tramos.map((t) =>
                         ["pendiente", "en_curso"].includes(t.estado)
                             ? { ...t, estado: "completado" }
                             : t,
                     );
-                    allViajesData[idxOpt].tramos_completados = allViajesData[
+                    viajesRef[idxOpt].tramos_completados = viajesRef[
                         idxOpt
                     ].tramos.filter((t) => t.estado === "completado").length;
                 }
                 if (
                     nuevoEstado === "cancelado" &&
-                    allViajesData[idxOpt].tramos
+                    viajesRef[idxOpt].tramos
                 ) {
-                    allViajesData[idxOpt].tramos = allViajesData[
+                    viajesRef[idxOpt].tramos = viajesRef[
                         idxOpt
                     ].tramos.map((t) =>
                         t.estado !== "completado"
@@ -24628,7 +25872,7 @@
 
                 if (!res.ok || !json.ok) {
                     if (snapViajeOpt && idxOpt !== -1) {
-                        allViajesData[idxOpt] = snapViajeOpt;
+                        Object.assign(viajesRef[idxOpt], snapViajeOpt);
                         renderViajes();
                     }
                     alert(
@@ -24642,31 +25886,31 @@
                     return;
                 }
 
-                const idx = allViajesData.findIndex(
+                const idx = viajesRef.findIndex(
                     (v) => v.viaje_id === viajeId,
                 );
                 if (idx !== -1) {
-                    allViajesData[idx].estado = nuevoEstado;
+                    viajesRef[idx].estado = nuevoEstado;
                     if (
                         nuevoEstado === "completado" &&
-                        allViajesData[idx].tramos
+                        viajesRef[idx].tramos
                     ) {
                         tramoCompletadoModalId =
-                            allViajesData[idx].tramos.find((t) =>
+                            viajesRef[idx].tramos.find((t) =>
                                 ["en_curso", "pendiente"].includes(t.estado),
                             )?.id ||
-                            allViajesData[idx].tramos[
-                                allViajesData[idx].tramos.length - 1
+                            viajesRef[idx].tramos[
+                                viajesRef[idx].tramos.length - 1
                             ]?.id ||
                             null;
-                        allViajesData[idx].tramos = allViajesData[
+                        viajesRef[idx].tramos = viajesRef[
                             idx
                         ].tramos.map((t) =>
                             ["pendiente", "en_curso"].includes(t.estado)
                                 ? { ...t, estado: "completado" }
                                 : t,
                         );
-                        allViajesData[idx].tramos_completados = allViajesData[
+                        viajesRef[idx].tramos_completados = viajesRef[
                             idx
                         ].tramos.filter(
                             (t) => t.estado === "completado",
@@ -24674,9 +25918,9 @@
                     }
                     if (
                         nuevoEstado === "cancelado" &&
-                        allViajesData[idx].tramos
+                        viajesRef[idx].tramos
                     ) {
-                        allViajesData[idx].tramos = allViajesData[
+                        viajesRef[idx].tramos = viajesRef[
                             idx
                         ].tramos.map((t) =>
                             t.estado !== "completado"
@@ -24698,7 +25942,7 @@
                 }
             } catch (e) {
                 if (snapViajeOpt && idxOpt !== -1) {
-                    allViajesData[idxOpt] = snapViajeOpt;
+                    Object.assign(viajesRef[idxOpt], snapViajeOpt);
                     renderViajes();
                 }
                 alert("Error de red al cambiar el estado.");
@@ -24716,6 +25960,8 @@
             btn,
             options = {},
         ) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
 
             if (!viajeId || !tramoId || !nuevoEstado) return;
@@ -24735,15 +25981,15 @@
             }
 
             // Update optimista: reflejar cambio en UI antes de que responda el servidor
-            const idxViajeOpt = allViajesData.findIndex(
+            const idxViajeOpt = viajesRef.findIndex(
                 (v) => v.viaje_id === viajeId,
             );
             const snapOpt =
                 idxViajeOpt !== -1
-                    ? JSON.parse(JSON.stringify(allViajesData[idxViajeOpt]))
+                    ? JSON.parse(JSON.stringify(viajesRef[idxViajeOpt]))
                     : null;
-            if (idxViajeOpt !== -1 && allViajesData[idxViajeOpt].tramos) {
-                const tramosOpt = allViajesData[idxViajeOpt].tramos;
+            if (idxViajeOpt !== -1 && viajesRef[idxViajeOpt].tramos) {
+                const tramosOpt = viajesRef[idxViajeOpt].tramos;
                 const idxT = tramosOpt.findIndex((t) => t.id === tramoId);
                 if (idxT !== -1) tramosOpt[idxT].estado = nuevoEstado;
                 if (nuevoEstado === "completado") {
@@ -24752,15 +25998,15 @@
                     );
                     if (sig) sig.estado = "en_curso";
                 }
-                allViajesData[idxViajeOpt].tramos_completados =
+                viajesRef[idxViajeOpt].tramos_completados =
                     tramosOpt.filter((t) => t.estado === "completado").length;
                 if (
                     tramosOpt.length > 0 &&
                     tramosOpt.every((t) => t.estado === "completado")
                 ) {
-                    allViajesData[idxViajeOpt].estado = "completado";
+                    viajesRef[idxViajeOpt].estado = "completado";
                 } else if (tramosOpt.some((t) => t.estado === "en_curso")) {
-                    allViajesData[idxViajeOpt].estado = "en_curso";
+                    viajesRef[idxViajeOpt].estado = "en_curso";
                 }
                 renderViajes();
             }
@@ -24788,7 +26034,7 @@
                 if (!res.ok || !json.ok) {
                     // Revertir update optimista
                     if (snapOpt && idxViajeOpt !== -1) {
-                        allViajesData[idxViajeOpt] = snapOpt;
+                        Object.assign(viajesRef[idxViajeOpt], snapOpt);
                         renderViajes();
                     }
                     alert(
@@ -24803,11 +26049,11 @@
                 }
 
                 // Aplicar estado definitivo del servidor (puede diferir del optimista)
-                const idxViaje = allViajesData.findIndex(
+                const idxViaje = viajesRef.findIndex(
                     (v) => v.viaje_id === viajeId,
                 );
-                if (idxViaje !== -1 && allViajesData[idxViaje].tramos) {
-                    const tramos = allViajesData[idxViaje].tramos;
+                if (idxViaje !== -1 && viajesRef[idxViaje].tramos) {
+                    const tramos = viajesRef[idxViaje].tramos;
                     if (usarCompletarTramo && json.tramo_completado) {
                         const idxActual = tramos.findIndex(
                             (t) => t.id === json.tramo_completado.id,
@@ -24830,16 +26076,16 @@
                         if (idxTramo !== -1)
                             tramos[idxTramo].estado = nuevoEstado;
                     }
-                    allViajesData[idxViaje].tramos_completados = tramos.filter(
+                    viajesRef[idxViaje].tramos_completados = tramos.filter(
                         (t) => t.estado === "completado",
                     ).length;
                     if (json.viaje_estado) {
-                        allViajesData[idxViaje].estado = json.viaje_estado;
+                        viajesRef[idxViaje].estado = json.viaje_estado;
                     } else if (
                         tramos.length > 0 &&
                         tramos.every((t) => t.estado === "completado")
                     ) {
-                        allViajesData[idxViaje].estado = "completado";
+                        viajesRef[idxViaje].estado = "completado";
                     }
                 }
                 renderViajes();
@@ -24855,7 +26101,7 @@
                 }
             } catch (e) {
                 if (snapOpt && idxViajeOpt !== -1) {
-                    allViajesData[idxViajeOpt] = snapOpt;
+                    Object.assign(viajesRef[idxViajeOpt], snapOpt);
                     renderViajes();
                 }
                 alert("Error de red al cambiar el estado del tramo.");
@@ -24875,6 +26121,8 @@
             inputEl,
             usarAhora = false,
         ) {
+            // Página del listado + rango de reportes: el viaje puede estar en cualquiera.
+            const viajesRef = _viajesBuscables();
             if (!canEditViajes()) return denyReadOnlyViajes();
 
             const camposValidos = [
@@ -24900,13 +26148,13 @@
 
             const valorEnvio = valor || null;
 
-            // Update optimista: reflejar el campo en allViajesData para que la barra suba ya
-            const idxVOpt = allViajesData.findIndex(
+            // Update optimista: reflejar el campo en viajesRef para que la barra suba ya
+            const idxVOpt = viajesRef.findIndex(
                 (v) => v.viaje_id === viajeId,
             );
             let tramoOptimista = null;
             if (idxVOpt !== -1) {
-                const tramosOpt = allViajesData[idxVOpt].tramos || [];
+                const tramosOpt = viajesRef[idxVOpt].tramos || [];
                 tramoOptimista = tramosOpt.find((t) => t.id === tramoId);
                 if (tramoOptimista) {
                     tramoOptimista[campo] = valorEnvio
@@ -24922,11 +26170,11 @@
                         if (
                             !["completado", "cancelado"].includes(
                                 String(
-                                    allViajesData[idxVOpt].estado || "",
+                                    viajesRef[idxVOpt].estado || "",
                                 ).toLowerCase(),
                             )
                         ) {
-                            allViajesData[idxVOpt].estado = "en_curso";
+                            viajesRef[idxVOpt].estado = "en_curso";
                         }
                     }
                     renderViajes({ skipPanelRefresh: true });
@@ -25033,10 +26281,6 @@
             } catch (e) {
                 alert("Error de red al guardar el operador de monitoreo.");
             }
-        }
-
-        function aplicarFiltrosViajes() {
-            renderViajes();
         }
 
         // ── Fin módulo viajes ─────────────────────────────────────────────────
@@ -25551,7 +26795,7 @@
                         lastInformeData.length > 0) ||
                     (Array.isArray(filteredDespachosData) &&
                         filteredDespachosData.length > 0) ||
-                    (Array.isArray(allViajesData) && allViajesData.length > 0),
+                    (Array.isArray(viajesRangoData) && viajesRangoData.length > 0),
             });
         }
 
@@ -25569,7 +26813,7 @@
                         lastInformeData.length > 0) ||
                     (Array.isArray(filteredDespachosData) &&
                         filteredDespachosData.length > 0) ||
-                    (Array.isArray(allViajesData) && allViajesData.length > 0),
+                    (Array.isArray(viajesRangoData) && viajesRangoData.length > 0),
             });
         }
     </script>
