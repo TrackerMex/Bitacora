@@ -182,6 +182,12 @@ try {
     // Listado del admin: sin completados ni cancelados (no se listan ni se
     // cuentan en el total/paginación). El resumen de KPIs sí los incluye.
     $sin_historial = ($_GET["sin_historial"] ?? "") === "1";
+    // Vista del admin agrupada por cliente: en vez de una página de viajes
+    // devuelve TODOS los clientes con viajes en el filtro (en el orden del
+    // listado) y sus conteos. Los viajes de un cliente se piden aparte, al
+    // expandirlo. Paginar por viaje dejaba fuera a los clientes cuyos viajes
+    // no cabían en la página.
+    $por_cliente = ($_GET["por_cliente"] ?? "") === "1";
 
     // Referencia de "ahora" para calcular retrasos. El navegador manda su hora
     // local para que el servidor calcule igual que el frontend.
@@ -411,17 +417,86 @@ try {
             $sql_viaje_con_retraso AS orden_retraso,
             $sql_num_incidencias AS orden_incidencias";
 
-    $filas_ids = fetch_all_v(
-        $conn,
-        "SELECT v.id $select_orden
-           $from_sql
-          WHERE $where_sql
-          ORDER BY {$ordenes_sql[$orden]}
-          LIMIT ? OFFSET ?",
-        $types . "ii",
-        array_merge($params, [$limit, $offset]),
-        "página de viajes",
-    );
+    if ($por_cliente) {
+        // Clientes en el orden en que aparece su primer viaje del listado,
+        // con los conteos del encabezado de cada grupo. Mismo criterio que el
+        // frontend (_resumenViaje / _esViajeNuevo): estado operativo según
+        // sus tramos visibles, retraso y "ingresado hoy".
+        $select_cliente = $orden === "reciente"
+            ? ", $sql_viaje_con_retraso AS orden_retraso"
+            : $select_orden;
+        $filas_clientes = fetch_all_v(
+            $conn,
+            "SELECT v.cliente_id, c.nombre AS cliente, v.estado,
+                    (SELECT CONCAT(COUNT(*), ',',
+                                   COALESCE(SUM(tc.estado = 'completado'), 0), ',',
+                                   COALESCE(SUM(tc.estado = 'en_curso'), 0))
+                       FROM viaje_tramos tc
+                      WHERE " . $tramo_visible("tc") . ") AS tramos_resumen,
+                    DATE(CASE
+                      WHEN v.created_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
+                      THEN DATE_SUB(v.created_at, INTERVAL 6 HOUR)
+                      ELSE v.created_at
+                    END) = DATE(@bitacora_ahora) AS nuevo_hoy
+                    $select_cliente
+               $from_sql
+              WHERE $where_sql
+              ORDER BY {$ordenes_sql[$orden]}",
+            $types,
+            $params,
+            "clientes del listado",
+        );
+        $clientes = [];
+        foreach ($filas_clientes as $f) {
+            $id = (int) $f["cliente_id"];
+            if (!isset($clientes[$id])) {
+                $clientes[$id] = [
+                    "cliente_id" => $id,
+                    "cliente" => (string) $f["cliente"],
+                    "viajes" => 0,
+                    "en_curso" => 0,
+                    "planificados" => 0,
+                    "con_retraso" => 0,
+                    "nuevos_hoy" => 0,
+                ];
+            }
+            [$t_total, $t_completados, $t_en_curso] = array_map(
+                "intval",
+                explode(",", (string) ($f["tramos_resumen"] ?? "0,0,0")) + [0, 0, 0],
+            );
+            $estado_operativo = $f["estado"] === "cancelado"
+                ? "cancelado"
+                : ($t_total > 0 && $t_completados >= $t_total
+                    ? "completado"
+                    : ($t_en_curso > 0 || $t_completados > 0 ? "en_curso" : $f["estado"]));
+            $clientes[$id]["viajes"]++;
+            if ($estado_operativo === "en_curso") {
+                $clientes[$id]["en_curso"]++;
+            } elseif ($estado_operativo === "planificado") {
+                $clientes[$id]["planificados"]++;
+            }
+            if ((int) ($f["orden_retraso"] ?? 0)) {
+                $clientes[$id]["con_retraso"]++;
+            }
+            if ((int) ($f["nuevo_hoy"] ?? 0)) {
+                $clientes[$id]["nuevos_hoy"]++;
+            }
+        }
+        $response["clientes"] = array_values($clientes);
+        $filas_ids = [];
+    } else {
+        $filas_ids = fetch_all_v(
+            $conn,
+            "SELECT v.id $select_orden
+               $from_sql
+              WHERE $where_sql
+              ORDER BY {$ordenes_sql[$orden]}
+              LIMIT ? OFFSET ?",
+            $types . "ii",
+            array_merge($params, [$limit, $offset]),
+            "página de viajes",
+        );
+    }
     $page_ids = array_map(function ($r) {
         return (int) $r["id"];
     }, $filas_ids);
