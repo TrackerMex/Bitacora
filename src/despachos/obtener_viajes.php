@@ -179,6 +179,15 @@ try {
         ? $_GET["orden"]
         : "reciente";
     $incluir_resumen = ($_GET["incluir_resumen"] ?? "") === "1";
+    // Listado del admin: sin completados ni cancelados (no se listan ni se
+    // cuentan en el total/paginación). El resumen de KPIs sí los incluye.
+    $sin_historial = ($_GET["sin_historial"] ?? "") === "1";
+    // Vista del admin agrupada por cliente: en vez de una página de viajes
+    // devuelve TODOS los clientes con viajes en el filtro (en el orden del
+    // listado) y sus conteos. Los viajes de un cliente se piden aparte, al
+    // expandirlo. Paginar por viaje dejaba fuera a los clientes cuyos viajes
+    // no cabían en la página.
+    $por_cliente = ($_GET["por_cliente"] ?? "") === "1";
 
     // Referencia de "ahora" para calcular retrasos. El navegador manda su hora
     // local para que el servidor calcule igual que el frontend.
@@ -309,6 +318,9 @@ try {
     if ($solo_activos) {
         $agregar_cond("v.estado NOT IN ('completado', 'cancelado')");
     }
+    if ($sin_historial) {
+        $agregar_cond("v.estado NOT IN ('completado', 'cancelado')", "", [], "historial");
+    }
     if ($con_retraso) {
         $agregar_cond($sql_viaje_con_retraso);
     }
@@ -374,10 +386,23 @@ try {
              INNER JOIN viaje_tramos ti2 ON ti2.id = vi2.tramo_id
              WHERE vi2.viaje_id = v.id AND " . $tramo_visible("ti2") . "
         )";
+    // "Próxima salida" parte de hoy: primero los viajes activos que salen hoy
+    // o después (el más próximo arriba); luego los activos de días anteriores
+    // y al final el historial (completados y cancelados), ambos del más
+    // reciente al más antiguo. Antes era ascendente desde el inicio del rango
+    // (hoy − 30 días): la página 1 se llenaba de viajes de hace un mes y los
+    // recién registrados por los clientes quedaban en las últimas páginas.
+    $sql_grupo_salida = "(CASE
+            WHEN v.estado IN ('completado', 'cancelado') THEN 2
+            WHEN orden_salida >= DATE(@bitacora_ahora) THEN 0
+            ELSE 1
+        END)";
     $ordenes_sql = [
         "reciente" => "v.fecha_inicio DESC, v.created_at DESC, v.id DESC",
         "salida_asc" =>
-            "orden_salida ASC, orden_retraso DESC, orden_incidencias DESC, v.created_at ASC, v.id ASC",
+            "$sql_grupo_salida ASC,
+             CASE WHEN $sql_grupo_salida = 0 THEN orden_salida END ASC,
+             orden_salida DESC, orden_retraso DESC, orden_incidencias DESC, v.created_at ASC, v.id ASC",
         "salida_desc" =>
             "orden_salida DESC, orden_retraso DESC, orden_incidencias DESC, v.id DESC",
         "estado" =>
@@ -392,17 +417,86 @@ try {
             $sql_viaje_con_retraso AS orden_retraso,
             $sql_num_incidencias AS orden_incidencias";
 
-    $filas_ids = fetch_all_v(
-        $conn,
-        "SELECT v.id $select_orden
-           $from_sql
-          WHERE $where_sql
-          ORDER BY {$ordenes_sql[$orden]}
-          LIMIT ? OFFSET ?",
-        $types . "ii",
-        array_merge($params, [$limit, $offset]),
-        "página de viajes",
-    );
+    if ($por_cliente) {
+        // Clientes en el orden en que aparece su primer viaje del listado,
+        // con los conteos del encabezado de cada grupo. Mismo criterio que el
+        // frontend (_resumenViaje / _esViajeNuevo): estado operativo según
+        // sus tramos visibles, retraso y "ingresado hoy".
+        $select_cliente = $orden === "reciente"
+            ? ", $sql_viaje_con_retraso AS orden_retraso"
+            : $select_orden;
+        $filas_clientes = fetch_all_v(
+            $conn,
+            "SELECT v.cliente_id, c.nombre AS cliente, v.estado,
+                    (SELECT CONCAT(COUNT(*), ',',
+                                   COALESCE(SUM(tc.estado = 'completado'), 0), ',',
+                                   COALESCE(SUM(tc.estado = 'en_curso'), 0))
+                       FROM viaje_tramos tc
+                      WHERE " . $tramo_visible("tc") . ") AS tramos_resumen,
+                    DATE(CASE
+                      WHEN v.created_at > DATE_ADD(NOW(), INTERVAL 2 MINUTE)
+                      THEN DATE_SUB(v.created_at, INTERVAL 6 HOUR)
+                      ELSE v.created_at
+                    END) = DATE(@bitacora_ahora) AS nuevo_hoy
+                    $select_cliente
+               $from_sql
+              WHERE $where_sql
+              ORDER BY {$ordenes_sql[$orden]}",
+            $types,
+            $params,
+            "clientes del listado",
+        );
+        $clientes = [];
+        foreach ($filas_clientes as $f) {
+            $id = (int) $f["cliente_id"];
+            if (!isset($clientes[$id])) {
+                $clientes[$id] = [
+                    "cliente_id" => $id,
+                    "cliente" => (string) $f["cliente"],
+                    "viajes" => 0,
+                    "en_curso" => 0,
+                    "planificados" => 0,
+                    "con_retraso" => 0,
+                    "nuevos_hoy" => 0,
+                ];
+            }
+            [$t_total, $t_completados, $t_en_curso] = array_map(
+                "intval",
+                explode(",", (string) ($f["tramos_resumen"] ?? "0,0,0")) + [0, 0, 0],
+            );
+            $estado_operativo = $f["estado"] === "cancelado"
+                ? "cancelado"
+                : ($t_total > 0 && $t_completados >= $t_total
+                    ? "completado"
+                    : ($t_en_curso > 0 || $t_completados > 0 ? "en_curso" : $f["estado"]));
+            $clientes[$id]["viajes"]++;
+            if ($estado_operativo === "en_curso") {
+                $clientes[$id]["en_curso"]++;
+            } elseif ($estado_operativo === "planificado") {
+                $clientes[$id]["planificados"]++;
+            }
+            if ((int) ($f["orden_retraso"] ?? 0)) {
+                $clientes[$id]["con_retraso"]++;
+            }
+            if ((int) ($f["nuevo_hoy"] ?? 0)) {
+                $clientes[$id]["nuevos_hoy"]++;
+            }
+        }
+        $response["clientes"] = array_values($clientes);
+        $filas_ids = [];
+    } else {
+        $filas_ids = fetch_all_v(
+            $conn,
+            "SELECT v.id $select_orden
+               $from_sql
+              WHERE $where_sql
+              ORDER BY {$ordenes_sql[$orden]}
+              LIMIT ? OFFSET ?",
+            $types . "ii",
+            array_merge($params, [$limit, $offset]),
+            "página de viajes",
+        );
+    }
     $page_ids = array_map(function ($r) {
         return (int) $r["id"];
     }, $filas_ids);
@@ -765,6 +859,9 @@ try {
     }
 
     if ($incluir_resumen) {
+        // El resumen (KPIs) cubre también el historial aunque el listado lo
+        // excluya; el total del listado sale de "activos" (ver abajo).
+        [$where_resumen, $types_resumen, $params_resumen] = $armar_where("historial");
         $sql_count = "
             SELECT
                 COUNT(*) AS total,
@@ -780,14 +877,23 @@ try {
                 COALESCE(SUM(v.estado NOT IN ('completado', 'cancelado') AND $sql_viaje_con_incidencias), 0)
                     AS activos_con_incidencias
             $from_sql
-            WHERE $where_sql
+            WHERE $where_resumen
         ";
+        $fila_count = fetch_all_v(
+            $conn,
+            $sql_count,
+            $types_resumen,
+            $params_resumen,
+            "conteo",
+        )[0] ?? [];
+        // Sin historial, los viajes del listado son exactamente los "activos"
+        // del resumen (mismos filtros salvo el de historial).
+        $total = (int) ($fila_count[$sin_historial ? "activos" : "total"] ?? 0);
     } else {
         $sql_count = "SELECT COUNT(*) AS total $from_sql WHERE $where_sql";
+        $fila_count = fetch_all_v($conn, $sql_count, $types, $params, "conteo")[0] ?? [];
+        $total = (int) ($fila_count["total"] ?? 0);
     }
-
-    $fila_count = fetch_all_v($conn, $sql_count, $types, $params, "conteo")[0] ?? [];
-    $total = (int) ($fila_count["total"] ?? 0);
 
     if ($incluir_resumen) {
         $resumen = [];
