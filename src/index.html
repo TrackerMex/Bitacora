@@ -607,18 +607,26 @@
                 display: grid;
                 gap: 0.45rem;
             }
+            /* Card "Lista de viajes": grid por áreas. Escritorio: título,
+               Ordenar y modos arriba; contadores abajo a todo el ancho.
+               Tablet y celular reacomodan las áreas (ver media queries
+               después de .viajes-monitor-toggle). */
             .viajes-list-toolbar {
-                display: flex;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto auto;
+                grid-template-areas:
+                    "copy orden modo"
+                    "contadores contadores contadores";
                 align-items: center;
-                justify-content: space-between;
-                gap: 0.85rem;
+                gap: 0.7rem 0.85rem;
                 border: 1px solid var(--color-line);
                 border-radius: 0.85rem;
                 background: var(--color-card);
-                padding: 0.75rem;
+                padding: 0.75rem 0.85rem;
                 box-shadow: var(--shadow-resting);
             }
             .viajes-list-toolbar-copy {
+                grid-area: copy;
                 min-width: 0;
             }
             .viajes-list-toolbar-title {
@@ -626,6 +634,12 @@
                 font-size: 0.92rem;
                 font-weight: 850;
                 line-height: 1.25;
+            }
+            .viajes-list-toolbar-title,
+            .viajes-list-toolbar-meta {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .viajes-list-toolbar-meta {
                 margin-top: 0.12rem;
@@ -1039,6 +1053,79 @@
             .viajes-monitor-toggle:focus-visible {
                 outline: 3px solid oklch(0.55 0.11 180 / 0.22);
                 outline-offset: 2px;
+            }
+            .viajes-list-toolbar > .viajes-context-counters {
+                grid-area: contadores;
+                min-width: 0;
+            }
+            .viajes-list-toolbar > .viajes-sort-control {
+                grid-area: orden;
+                min-width: 0;
+            }
+            .viajes-list-toolbar > .viajes-density-control {
+                grid-area: modo;
+                flex-wrap: wrap;
+                max-width: 100%;
+            }
+            /* Tablet: título y modos arriba, contadores, y Ordenar al final
+               (justo encima del listado que ordena). */
+            @media (max-width: 1100px) {
+                .viajes-list-toolbar {
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    grid-template-areas:
+                        "copy modo"
+                        "contadores contadores"
+                        "orden orden";
+                }
+                .viajes-list-toolbar > .viajes-sort-control {
+                    justify-self: start;
+                    width: 100%;
+                    max-width: 26rem;
+                    box-sizing: border-box;
+                }
+                .viajes-list-toolbar .viajes-sort-control select {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                }
+            }
+            /* Celular: una columna; los botones de modo se reparten el ancho
+               y bajan de renglón en vez de encimarse. */
+            @media (max-width: 720px) {
+                .viajes-list-toolbar {
+                    grid-template-columns: minmax(0, 1fr);
+                    grid-template-areas:
+                        "copy"
+                        "contadores"
+                        "modo"
+                        "orden";
+                    padding: 0.75rem;
+                }
+                .viajes-list-toolbar > .viajes-context-counters {
+                    min-width: 0;
+                }
+                /* Un contador por renglón; en pantallas muy angostas la
+                   etiqueta baja de línea pero el número nunca se parte. */
+                .viajes-list-toolbar .viajes-context-counter {
+                    flex: 1 1 100%;
+                    justify-content: flex-start;
+                    white-space: normal;
+                    text-align: left;
+                    line-height: 1.2;
+                }
+                .viajes-list-toolbar .viajes-context-counter strong {
+                    flex: none;
+                    white-space: nowrap;
+                }
+                .viajes-list-toolbar > .viajes-density-control {
+                    width: 100%;
+                    box-sizing: border-box;
+                }
+                .viajes-list-toolbar .viajes-density-control > button {
+                    flex: 1 1 auto;
+                }
+                .viajes-list-toolbar > .viajes-sort-control {
+                    max-width: none;
+                }
             }
             .viajes-list .viajes-card {
                 margin-bottom: 0.45rem;
@@ -2939,25 +3026,6 @@
                 .viajes-card-info-list {
                     grid-template-columns: 1fr;
                     gap: 0.8rem;
-                }
-                .viajes-list-toolbar {
-                    align-items: stretch;
-                    flex-direction: column;
-                }
-                .viajes-context-counters {
-                    min-width: 0;
-                }
-                .viajes-context-counter {
-                    flex: 1 1 calc(50% - 0.45rem);
-                    justify-content: center;
-                }
-                .viajes-sort-control {
-                    align-items: stretch;
-                    flex-direction: column;
-                }
-                .viajes-sort-control select {
-                    width: 100%;
-                    min-width: 0;
                 }
                 .viajes-card-actions,
                 .viajes-panel-actions {
@@ -9279,6 +9347,12 @@
         let viajesPaginaActual = 1;
         let viajesPorPagina = 50;
         let viajesTotalServidor = 0;
+        // viaje_id -> posición en la página que devolvió el servidor. Los grupos
+        // (cliente, unidad) se ordenan con ella para respetar su orden.
+        let viajesOrdenServidor = new Map();
+        // Llegaron planificaciones nuevas pero el listado no se pudo recargar
+        // (el usuario estaba editando): se reintenta en la siguiente consulta.
+        let viajesRecargaPendiente = false;
         let viajesResumenServidor = null;
         let viajesFacetasUnidades = [];
         let viajesBusquedaTimer = null;
@@ -16624,6 +16698,39 @@
             );
         }
 
+        // El listado del admin no se recarga solo: cuando la campana detecta
+        // viajes que los clientes registraron en el Planificador, se recarga en
+        // segundo plano para que aparezcan sin tener que filtrar por cliente.
+        // Si el usuario está capturando algo, espera a la siguiente consulta.
+        function _recargarViajesPorPlanificacion() {
+            viajesRangoStale = true;
+            if (getActiveTabIndex() !== 0) {
+                // Al volver a Viajes, changeTab(0) recarga el listado.
+                viajesRecargaPendiente = false;
+                return;
+            }
+            const enEdicion = (id) => {
+                const zona = document.getElementById(id);
+                const foco = document.activeElement;
+                return (
+                    !!zona &&
+                    zona.contains(foco) &&
+                    ["INPUT", "SELECT", "TEXTAREA"].includes(foco?.tagName)
+                );
+            };
+            const modalDeEdicion =
+                activeModalId &&
+                activeModalId !== "planificaciones-alert-modal";
+            if (
+                modalDeEdicion ||
+                enEdicion("viajes-container") ||
+                enEdicion("viajes-detail-panel")
+            ) {
+                return;
+            }
+            loadViajesFromDb({ silent: true });
+        }
+
         function detenerNotificacionesPlanificacion() {
             clearInterval(notifPlanificacionTimer);
             notifPlanificacionTimer = null;
@@ -16676,6 +16783,8 @@
             notifPlanificacionVistos = new Map(
                 items.map((n) => [n.id, n.viajes_nuevos]),
             );
+            if (!primeraConsulta && nuevas.length) viajesRecargaPendiente = true;
+            if (viajesRecargaPendiente) _recargarViajesPorPlanificacion();
             notifPlanificacionItems = items;
             _renderBadgeNotificaciones(Number(json?.no_leidas) || 0);
             _renderListaNotificaciones();
@@ -18842,6 +18951,9 @@
 
                 params.set("orden", filtros.orden);
                 params.set("incluir_resumen", "1");
+                // El historial (completados y cancelados) no se lista ni se
+                // cuenta; se consulta eligiendo ese estado en el filtro.
+                if (!filtros.estado) params.set("sin_historial", "1");
                 params.set("ahora", dayjs().format("YYYY-MM-DD HH:mm:ss"));
                 params.set("limit", String(viajesPorPagina));
                 if (filtros.unidad_id) params.set("unidad_id", filtros.unidad_id);
@@ -18884,6 +18996,10 @@
                 }
 
                 allViajesData = _registrarViajesEnCache(json.data || []);
+                viajesOrdenServidor = new Map(
+                    allViajesData.map((v, i) => [String(v.viaje_id), i]),
+                );
+                viajesRecargaPendiente = false;
                 viajesTotalServidor = Number(json.total) || 0;
                 viajesResumenServidor = json.resumen || null;
                 viajesFacetasUnidades = json.facetas?.unidades || [];
@@ -18892,7 +19008,9 @@
                 if (!options?.conservarRango) viajesRangoStale = true;
                 _podarViajesCache();
                 viajesLastLoadedAt = Date.now();
-                renderViajes();
+                // Una recarga en segundo plano no redibuja el panel de detalle
+                // abierto, para no borrar lo que el usuario esté capturando.
+                renderViajes({ skipPanelRefresh: silent });
             } catch (e) {
                 console.error("No se pudieron cargar los viajes:", e);
                 if (!silent && vigente() && viajesContainer) {
@@ -20685,6 +20803,20 @@
                 (document.getElementById("viajes-ordenar")?.value ||
                     "salida_asc") === "salida_asc";
             if (asc) {
+                // Admin: el servidor ya ordenó la página (hoy y lo próximo
+                // primero, historial al final); los grupos siguen ese orden.
+                if (_viajesPaginadoServidor() && viajesOrdenServidor.size) {
+                    const posicion = (viajes) =>
+                        Math.min(
+                            ...viajes.map(
+                                (v) =>
+                                    viajesOrdenServidor.get(
+                                        String(v.viaje_id),
+                                    ) ?? Number.MAX_SAFE_INTEGER,
+                            ),
+                        );
+                    return posicion(viajesA) - posicion(viajesB);
+                }
                 const primera = (viajes) =>
                     Math.min(
                         ...viajes.map(

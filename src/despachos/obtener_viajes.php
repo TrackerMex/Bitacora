@@ -179,6 +179,9 @@ try {
         ? $_GET["orden"]
         : "reciente";
     $incluir_resumen = ($_GET["incluir_resumen"] ?? "") === "1";
+    // Listado del admin: sin completados ni cancelados (no se listan ni se
+    // cuentan en el total/paginación). El resumen de KPIs sí los incluye.
+    $sin_historial = ($_GET["sin_historial"] ?? "") === "1";
 
     // Referencia de "ahora" para calcular retrasos. El navegador manda su hora
     // local para que el servidor calcule igual que el frontend.
@@ -309,6 +312,9 @@ try {
     if ($solo_activos) {
         $agregar_cond("v.estado NOT IN ('completado', 'cancelado')");
     }
+    if ($sin_historial) {
+        $agregar_cond("v.estado NOT IN ('completado', 'cancelado')", "", [], "historial");
+    }
     if ($con_retraso) {
         $agregar_cond($sql_viaje_con_retraso);
     }
@@ -374,10 +380,23 @@ try {
              INNER JOIN viaje_tramos ti2 ON ti2.id = vi2.tramo_id
              WHERE vi2.viaje_id = v.id AND " . $tramo_visible("ti2") . "
         )";
+    // "Próxima salida" parte de hoy: primero los viajes activos que salen hoy
+    // o después (el más próximo arriba); luego los activos de días anteriores
+    // y al final el historial (completados y cancelados), ambos del más
+    // reciente al más antiguo. Antes era ascendente desde el inicio del rango
+    // (hoy − 30 días): la página 1 se llenaba de viajes de hace un mes y los
+    // recién registrados por los clientes quedaban en las últimas páginas.
+    $sql_grupo_salida = "(CASE
+            WHEN v.estado IN ('completado', 'cancelado') THEN 2
+            WHEN orden_salida >= DATE(@bitacora_ahora) THEN 0
+            ELSE 1
+        END)";
     $ordenes_sql = [
         "reciente" => "v.fecha_inicio DESC, v.created_at DESC, v.id DESC",
         "salida_asc" =>
-            "orden_salida ASC, orden_retraso DESC, orden_incidencias DESC, v.created_at ASC, v.id ASC",
+            "$sql_grupo_salida ASC,
+             CASE WHEN $sql_grupo_salida = 0 THEN orden_salida END ASC,
+             orden_salida DESC, orden_retraso DESC, orden_incidencias DESC, v.created_at ASC, v.id ASC",
         "salida_desc" =>
             "orden_salida DESC, orden_retraso DESC, orden_incidencias DESC, v.id DESC",
         "estado" =>
@@ -765,6 +784,9 @@ try {
     }
 
     if ($incluir_resumen) {
+        // El resumen (KPIs) cubre también el historial aunque el listado lo
+        // excluya; el total del listado sale de "activos" (ver abajo).
+        [$where_resumen, $types_resumen, $params_resumen] = $armar_where("historial");
         $sql_count = "
             SELECT
                 COUNT(*) AS total,
@@ -780,14 +802,23 @@ try {
                 COALESCE(SUM(v.estado NOT IN ('completado', 'cancelado') AND $sql_viaje_con_incidencias), 0)
                     AS activos_con_incidencias
             $from_sql
-            WHERE $where_sql
+            WHERE $where_resumen
         ";
+        $fila_count = fetch_all_v(
+            $conn,
+            $sql_count,
+            $types_resumen,
+            $params_resumen,
+            "conteo",
+        )[0] ?? [];
+        // Sin historial, los viajes del listado son exactamente los "activos"
+        // del resumen (mismos filtros salvo el de historial).
+        $total = (int) ($fila_count[$sin_historial ? "activos" : "total"] ?? 0);
     } else {
         $sql_count = "SELECT COUNT(*) AS total $from_sql WHERE $where_sql";
+        $fila_count = fetch_all_v($conn, $sql_count, $types, $params, "conteo")[0] ?? [];
+        $total = (int) ($fila_count["total"] ?? 0);
     }
-
-    $fila_count = fetch_all_v($conn, $sql_count, $types, $params, "conteo")[0] ?? [];
-    $total = (int) ($fila_count["total"] ?? 0);
 
     if ($incluir_resumen) {
         $resumen = [];
