@@ -200,15 +200,21 @@ try {
 
     $estados_validos = ["planificado", "en_curso", "completado", "cancelado"];
 
-    // Con el filtro "cancelado" se devuelven también los tramos cancelados,
-    // para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    // Un viaje cancelado trae también sus tramos cancelados, con cualquier
+    // filtro, para que un admin pueda elegir cuáles reactivar al reabrir el viaje.
+    // Los viajes activos siguen sin mostrar sus tramos cancelados.
     $incluir_tramos_cancelados = $vista_kpis || $estado_f === "cancelado";
-    $estado_tramo_visible = $incluir_tramos_cancelados ? "" : "AND vt.estado <> 'cancelado'";
+    $filtro_tramo_cancelado = function ($alias_tramo, $alias_viaje) use ($incluir_tramos_cancelados) {
+        return $incluir_tramos_cancelados
+            ? ""
+            : "AND ($alias_tramo.estado <> 'cancelado' OR $alias_viaje.estado = 'cancelado')";
+    };
+    $estado_tramo_visible = $filtro_tramo_cancelado("vt", "v");
 
     // Tramos que el listado muestra del viaje v (mismo criterio que $estado_tramo_visible).
-    $tramo_visible = function ($a) use ($incluir_tramos_cancelados) {
-        return "$a.viaje_id = v.id AND $a.eliminado_at IS NULL" .
-            ($incluir_tramos_cancelados ? "" : " AND $a.estado <> 'cancelado'");
+    $tramo_visible = function ($a) use ($filtro_tramo_cancelado) {
+        return "$a.viaje_id = v.id AND $a.eliminado_at IS NULL " .
+            $filtro_tramo_cancelado($a, "v");
     };
 
     // Misma regla que _calcRetrasoTramo() del frontend.
@@ -540,7 +546,7 @@ try {
                COALESCE(vt.salida_patio, v_match.fecha_inicio)
              )
             WHERE vt.viaje_id IN ($ph_v)
-              $estado_tramo_visible
+              {$filtro_tramo_cancelado("vt", "v_match")}
               AND vt.eliminado_at IS NULL
             ORDER BY vt.viaje_id ASC, vt.tramo_numero ASC
         ";
