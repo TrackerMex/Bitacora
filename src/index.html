@@ -16701,10 +16701,12 @@
             if (solicitudesEdicionPollTimer) {
                 clearInterval(solicitudesEdicionPollTimer);
             }
-            solicitudesEdicionPollTimer = setInterval(
-                () => consultarContadorSolicitudes(true),
-                90000,
-            );
+            // Pestaña oculta no consulta: cada consulta abre una conexión y el
+            // usuario de BD en Hostinger tiene MAX_CONNECTIONS_PER_HOUR 500.
+            // Al volver a la pestaña se consulta de inmediato (visibilitychange).
+            solicitudesEdicionPollTimer = setInterval(() => {
+                if (!document.hidden) consultarContadorSolicitudes(true);
+            }, 90000);
         }
 
         // ── Notificaciones: planificaciones registradas por clientes ─────────
@@ -16713,6 +16715,11 @@
         // consultan cada minuto (solo admins), se muestra la campana y se avisa
         // con un toast (y aviso de escritorio si la pestaña está en segundo plano).
         const NOTIF_PLANIFICACION_POLL_MS = 60000;
+        // Con la pestaña oculta se sigue avisando (aviso de escritorio), pero
+        // cada 5 min: las pestañas abiertas toda la noche agotaban el límite de
+        // 500 conexiones/hora del usuario de BD en Hostinger.
+        const NOTIF_PLANIFICACION_TICKS_OCULTA = 5;
+        let notifPlanificacionTicksOcultos = 0;
         let notifPlanificacionTimer = null;
         let notifPlanificacionItems = [];
         // id -> viajes_nuevos de la consulta anterior. null = primera consulta
@@ -16753,10 +16760,17 @@
                 ?.classList.remove("hidden");
             consultarNotificacionesPlanificacion();
             clearInterval(notifPlanificacionTimer);
-            notifPlanificacionTimer = setInterval(
-                consultarNotificacionesPlanificacion,
-                NOTIF_PLANIFICACION_POLL_MS,
-            );
+            notifPlanificacionTimer = setInterval(() => {
+                if (
+                    document.hidden &&
+                    ++notifPlanificacionTicksOcultos %
+                        NOTIF_PLANIFICACION_TICKS_OCULTA !==
+                        0
+                ) {
+                    return;
+                }
+                consultarNotificacionesPlanificacion();
+            }, NOTIF_PLANIFICACION_POLL_MS);
         }
 
         // El listado del admin no se recarga solo: cuando la campana detecta
@@ -18765,6 +18779,9 @@
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 refreshReaderViajesIfNeeded(true);
+                // Admin: ponerse al día con lo que no se consultó en segundo plano.
+                if (notifPlanificacionTimer) consultarNotificacionesPlanificacion();
+                if (solicitudesEdicionPollTimer) consultarContadorSolicitudes(true);
             }
         });
         window.addEventListener("focus", () => {
