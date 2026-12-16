@@ -68,6 +68,10 @@ function connectDatabase()
         }
     }
 
+    // Real MySQL error to the server log only (e.g. max_connections_per_hour);
+    // the client still gets the generic message when DEBUG is off.
+    error_log("Database connection error detail: " . $last_error);
+
     if (DEBUG) {
         throw new Exception("Error de conexión a BD: " . $last_error);
     } else {
