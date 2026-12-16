@@ -8955,6 +8955,8 @@
         let tokenRefreshTimer = null;
         let solicitudesEdicionCache = [];
         let solicitudesEdicionPollTimer = null;
+        // true = se saltó una consulta con la pestaña oculta; se hace al volver.
+        let solicitudesConsultaPendiente = false;
         let solicitudesPopupLastTotal = -1;
         let solicitudesEdicionGrupo = "pendientes";
         let solicitudesEdicionPagina = 1;
@@ -16701,25 +16703,27 @@
             if (solicitudesEdicionPollTimer) {
                 clearInterval(solicitudesEdicionPollTimer);
             }
-            // Pestaña oculta no consulta: cada consulta abre una conexión y el
-            // usuario de BD en Hostinger tiene MAX_CONNECTIONS_PER_HOUR 500.
-            // Al volver a la pestaña se consulta de inmediato (visibilitychange).
+            // Cada consulta abre una conexión y el usuario de BD en Hostinger
+            // tiene MAX_CONNECTIONS_PER_HOUR 500 compartido por todos: cada
+            // 5 min, y con la pestaña oculta no se consulta (se hace una sola
+            // vez al volver, en visibilitychange).
             solicitudesEdicionPollTimer = setInterval(() => {
-                if (!document.hidden) consultarContadorSolicitudes(true);
-            }, 90000);
+                if (document.hidden) {
+                    solicitudesConsultaPendiente = true;
+                    return;
+                }
+                consultarContadorSolicitudes(true);
+            }, 300000);
         }
 
         // ── Notificaciones: planificaciones registradas por clientes ─────────
         // El servidor detecta los viajes que los clientes cargan en el
         // Planificador y los agrupa por cliente + usuario + día. Aquí se
-        // consultan cada minuto (solo admins), se muestra la campana y se avisa
-        // con un toast (y aviso de escritorio si la pestaña está en segundo plano).
-        const NOTIF_PLANIFICACION_POLL_MS = 60000;
-        // Con la pestaña oculta se sigue avisando (aviso de escritorio), pero
-        // cada 5 min: las pestañas abiertas toda la noche agotaban el límite de
-        // 500 conexiones/hora del usuario de BD en Hostinger.
-        const NOTIF_PLANIFICACION_TICKS_OCULTA = 5;
-        let notifPlanificacionTicksOcultos = 0;
+        // consultan cada 5 minutos (solo admins), se muestra la campana y se
+        // avisa con un toast (y aviso de escritorio si la pestaña está en
+        // segundo plano). No bajar el intervalo: cada consulta abre una conexión
+        // y el usuario de BD en Hostinger tiene MAX_CONNECTIONS_PER_HOUR 500.
+        const NOTIF_PLANIFICACION_POLL_MS = 300000;
         let notifPlanificacionTimer = null;
         let notifPlanificacionItems = [];
         // id -> viajes_nuevos de la consulta anterior. null = primera consulta
@@ -16760,17 +16764,10 @@
                 ?.classList.remove("hidden");
             consultarNotificacionesPlanificacion();
             clearInterval(notifPlanificacionTimer);
-            notifPlanificacionTimer = setInterval(() => {
-                if (
-                    document.hidden &&
-                    ++notifPlanificacionTicksOcultos %
-                        NOTIF_PLANIFICACION_TICKS_OCULTA !==
-                        0
-                ) {
-                    return;
-                }
-                consultarNotificacionesPlanificacion();
-            }, NOTIF_PLANIFICACION_POLL_MS);
+            notifPlanificacionTimer = setInterval(
+                consultarNotificacionesPlanificacion,
+                NOTIF_PLANIFICACION_POLL_MS,
+            );
         }
 
         // El listado del admin no se recarga solo: cuando la campana detecta
@@ -18779,9 +18776,12 @@
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 refreshReaderViajesIfNeeded(true);
-                // Admin: ponerse al día con lo que no se consultó en segundo plano.
-                if (notifPlanificacionTimer) consultarNotificacionesPlanificacion();
-                if (solicitudesEdicionPollTimer) consultarContadorSolicitudes(true);
+                // Admin: solo si se saltó una consulta mientras estaba oculta,
+                // para no abrir conexiones en cada cambio de pestaña.
+                if (solicitudesEdicionPollTimer && solicitudesConsultaPendiente) {
+                    solicitudesConsultaPendiente = false;
+                    consultarContadorSolicitudes(true);
+                }
             }
         });
         window.addEventListener("focus", () => {
