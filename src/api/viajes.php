@@ -806,6 +806,12 @@ try {
     resp_err('Método no permitido. Use POST.', 405);
   }
 
+  // Tabs that poll more often than every 5 min get the cached count (no DB).
+  require_once __DIR__ . '/../auth/poll_cache.php';
+  if (($_GET['action'] ?? '') === 'contar_solicitudes_edicion') {
+    poll_cache_serve('solic');
+  }
+
   require_once __DIR__ . '/../db/db.php';
 
   $action = trim((string)($_GET['action'] ?? ''));
@@ -825,6 +831,10 @@ try {
     assert_admin_user($user);
     assert_solicitudes_edicion_table_bitacora($conn);
   }
+  if ($action === 'aplicar_solicitud_edicion' || $action === 'cambiar_estado_solicitud_edicion') {
+    // The admin who resolves a request must see the new count right away.
+    poll_cache_clear('solic');
+  }
 
   if ($action === 'contar_solicitudes_edicion') {
     $res = $conn->query(
@@ -836,7 +846,10 @@ try {
       resp_err('Error contando solicitudes: ' . $conn->error, 500);
     }
     $row = $res->fetch_assoc();
-    resp_ok(['total' => (int)($row['total'] ?? 0)]);
+    $body = json_encode(['ok' => true, 'total' => (int)($row['total'] ?? 0)], JSON_UNESCAPED_UNICODE);
+    poll_cache_store('solic', $body);
+    echo $body;
+    exit();
   }
 
   if ($action === 'listar_solicitudes_edicion') {
