@@ -16718,7 +16718,8 @@
         // Con la pestaña oculta se sigue avisando (aviso de escritorio), pero
         // cada 5 min: las pestañas abiertas toda la noche agotaban el límite de
         // 500 conexiones/hora del usuario de BD en Hostinger.
-        const NOTIF_PLANIFICACION_POLL_OCULTA_MS = 300000;
+        const NOTIF_PLANIFICACION_TICKS_OCULTA = 5;
+        let notifPlanificacionTicksOcultos = 0;
         let notifPlanificacionTimer = null;
         let notifPlanificacionItems = [];
         // id -> viajes_nuevos de la consulta anterior. null = primera consulta
@@ -16762,8 +16763,9 @@
             notifPlanificacionTimer = setInterval(() => {
                 if (
                     document.hidden &&
-                    Date.now() - notifPlanificacionUltimaConsulta <
-                        NOTIF_PLANIFICACION_POLL_OCULTA_MS
+                    ++notifPlanificacionTicksOcultos %
+                        NOTIF_PLANIFICACION_TICKS_OCULTA !==
+                        0
                 ) {
                     return;
                 }
