@@ -23,6 +23,12 @@ if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
 
 require_once __DIR__ . "/../informe/informe_auth.php";
 require_once __DIR__ . "/notificaciones_lib.php";
+require_once __DIR__ . "/../auth/poll_cache.php";
+
+// Tabs that poll more often than every 5 min get the cached answer (no DB).
+if ($_SERVER["REQUEST_METHOD"] === "GET") {
+    poll_cache_serve("notif");
+}
 
 $response = ["success" => false, "message" => ""];
 
@@ -84,5 +90,14 @@ try {
     }
 }
 
-echo json_encode($response, JSON_UNESCAPED_UNICODE);
+$body = json_encode($response, JSON_UNESCAPED_UNICODE);
+if ($response["success"]) {
+    if ($_SERVER["REQUEST_METHOD"] === "GET") {
+        poll_cache_store("notif", $body);
+    } else {
+        // Marked as read: the next poll must not return the old list.
+        poll_cache_clear("notif");
+    }
+}
+echo $body;
 exit();
